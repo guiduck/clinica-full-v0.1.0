@@ -6,7 +6,7 @@ const publicRoutes = ["/", "/login", "/criar-conta", "/recuperar-senha", "/termo
 const authRoutes = ["/login", "/criar-conta"];
 
 function isPublicRoute(pathname: string) {
-  return publicRoutes.includes(pathname);
+  return publicRoutes.includes(pathname) || pathname.startsWith("/assinar/") || pathname.startsWith("/icons/") || ["/sw.js", "/manifest.webmanifest"].includes(pathname);
 }
 
 export function middleware(request: NextRequest) {

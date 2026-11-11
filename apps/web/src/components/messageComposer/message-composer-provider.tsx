@@ -8,9 +8,13 @@ import { MessageComposerDialog } from "./message-composer-dialog";
 export function MessageComposerProvider({
   children,
   patients,
+  professionalName,
+  templateSchedulingAvailable = true,
 }: {
   children: React.ReactNode;
   patients: MessagePatientOption[];
+  professionalName: string;
+  templateSchedulingAvailable?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const [patientId, setPatientId] = React.useState<string>();
@@ -33,13 +37,15 @@ export function MessageComposerProvider({
   return (
     <MessageComposerContext.Provider value={value}>
       {children}
-      <MessageComposerDialog
+      {open && <MessageComposerDialog
         open={open}
         onOpenChange={setOpen}
         patients={patients}
+        professionalName={professionalName}
         defaultPatientId={patientId}
         initialChannel={channel}
-      />
+        templateSchedulingAvailable={templateSchedulingAvailable}
+      />}
     </MessageComposerContext.Provider>
   );
 }

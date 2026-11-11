@@ -2,12 +2,13 @@ import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/errors/domain-errors";
 import type { ParsedPatientInput } from "@/utils/validators/patient";
 import { normalizeCpf, normalizePhone } from "./normalization";
+import type { Prisma } from "@prisma/client";
 
-export async function createPatient(userId: string, input: ParsedPatientInput) {
+export async function createPatient(userId: string, input: ParsedPatientInput, client: Pick<Prisma.TransactionClient, "patient"> = prisma) {
   const normalizedPhone = normalizePhone(input.phone);
   const normalizedCpf = normalizeCpf(input.cpf);
 
-  const duplicate = await prisma.patient.findFirst({
+  const duplicate = await client.patient.findFirst({
     where: {
       userId,
       OR: [
@@ -29,7 +30,7 @@ export async function createPatient(userId: string, input: ParsedPatientInput) {
     throw new DomainError("DUPLICATE", "Ja existe um paciente com este telefone ou CPF.");
   }
 
-  return prisma.patient.create({
+  return client.patient.create({
     data: {
       userId,
       name: input.name,

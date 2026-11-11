@@ -56,4 +56,41 @@ describe("whatsapp sender", () => {
 
     expect(result).toEqual({ ok: false, failureReason: "Falha operacional ao enviar WhatsApp." });
   });
+
+  it("sends approved content without a free-form Body", async () => {
+    vi.stubEnv("TWILIO_ACCOUNT_SID", "AC123");
+    vi.stubEnv("TWILIO_AUTH_TOKEN", "secret-token");
+    vi.stubEnv("TWILIO_WHATSAPP_FROM", "whatsapp:+15673812105");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({ sid: "SM-TEMPLATE" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await new TwilioWhatsAppSender().sendTemplateMessage({
+      to: "5511999999999",
+      contentSid: "HX123",
+      contentVariables: { "1": "Ana", "2": "Dra. Marina" },
+    });
+
+    expect(result).toEqual({ ok: true, providerMessageId: "SM-TEMPLATE" });
+    const options = fetchMock.mock.calls[0]?.[1] as { body: URLSearchParams };
+    expect(options.body.get("ContentSid")).toBe("HX123");
+    expect(options.body.get("ContentVariables")).toBe(JSON.stringify({ "1": "Ana", "2": "Dra. Marina" }));
+    expect(options.body.has("Body")).toBe(false);
+    expect(options.body.get("To")).toBe("whatsapp:+5511999999999");
+  });
+
+  it("rejects custom templates in the Sandbox before calling Twilio", async () => {
+    vi.stubEnv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await new TwilioWhatsAppSender().sendTemplateMessage({ to: "5511999999999", contentSid: "HX123", contentVariables: {} });
+    expect(result.ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not register a localhost URL as a delivery callback", () => {
+    expect(getWhatsAppConfig({ NODE_ENV: "test", TWILIO_ACCOUNT_SID: "AC123", TWILIO_AUTH_TOKEN: "token", TWILIO_WHATSAPP_FROM: "whatsapp:+14155238886", NEXT_PUBLIC_APP_URL: "http://localhost:3000" })?.statusCallbackUrl).toBeNull();
+  });
 });

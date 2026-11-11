@@ -38,6 +38,7 @@ import {
 } from "@/components/financeEntryEditor";
 import type { FinanceEntryView } from "@/types/finance";
 import type { AnamneseDraft } from "@/utils/validators/clinical-drafts";
+import type { PatientDocumentView } from "@/types/documents";
 
 type AppointmentView = { id: string; startsAt: string; endsAt: string; status: string; type: string };
 type PatientView = {
@@ -61,7 +62,7 @@ const unavailable = { key: "patients.profile-save", mode: "unavailable", title: 
 const whatsappUnavailable = { key: "patients.profile-whatsapp", mode: "unavailable", title: "WhatsApp ainda não conectado", message: "O envio manual será habilitado quando o service de mensagens estiver disponível. Nenhuma mensagem foi enviada.", affectedAction: "send" } as const;
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
 
-export function PatientProfileView({ patient, clinicalRecord = { anamnesis: {}, evolutions: [] }, initialTab = "geral" }: { patient: PatientView; clinicalRecord?: ClinicalRecordView; initialTab?: Tab }) {
+export function PatientProfileView({ patient, clinicalRecord = { anamnesis: {}, evolutions: [] }, initialTab = "geral", documents = [], storageReady = false }: { patient: PatientView; clinicalRecord?: ClinicalRecordView; initialTab?: Tab; documents?: PatientDocumentView[]; storageReady?: boolean }) {
   const router = useRouter();
   const [tab, setTab] = React.useState<Tab>(initialTab);
   const [hasUnsavedDraft, setHasUnsavedDraft] = React.useState(false);
@@ -90,7 +91,7 @@ export function PatientProfileView({ patient, clinicalRecord = { anamnesis: {}, 
         <TabsContent value="agenda"><AgendaTab patient={patient} /></TabsContent>
         <TabsContent value="prontuario"><PatientClinicalRecordTab patientId={patient.id} appointments={patient.appointments} initialEvolutions={clinicalRecord.evolutions} onDirtyChange={handleDirtyChange} /></TabsContent>
         <TabsContent value="financeiro"><FinanceTab patient={patient} /></TabsContent>
-        <TabsContent value="documentos"><PatientDocumentsTab patientName={patient.name} onDirtyChange={handleDirtyChange} /></TabsContent>
+        <TabsContent value="documentos"><PatientDocumentsTab patientId={patient.id} patientName={patient.name} documents={documents} storageReady={storageReady} onDirtyChange={handleDirtyChange} /></TabsContent>
       </Tabs>
       <DiscardConfirmation open={discard.open} onCancel={discard.cancelDiscard} onConfirm={discard.confirmDiscard} />
     </main>
@@ -155,7 +156,7 @@ function FinanceTab({ patient }: { patient: PatientView }) {
     <div className="grid gap-4 sm:grid-cols-3"><Metric label="Total pago" value={money(paid)} /><Metric label="Em aberto" value={money(open)} /><Metric label="Valor por sessão" value={value} /></div>
     <Card className="p-6">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Histórico financeiro</h2><p className="text-sm text-muted-foreground">Lançamentos relacionados ao paciente</p></div><div className="flex gap-2"><Button asChild variant="outline"><Link href={`/pacientes/${patient.id}/financeiro?focus=payment`}><Wallet className="size-4" />Dados de pagamento</Link></Button><Button asChild><Link href={`/financeiro?new=receita&patientId=${patient.id}`}><Plus className="size-4" />Novo lançamento</Link></Button></div></div>
-      {entries.length ? <ul className="mt-5 divide-y">{entries.map((entry) => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{entry.description}</p><p className="text-xs text-muted-foreground">{formatBrazilianDate(entry.date)} · {entry.category} · {formatStatusLabel(entry.status)}</p></div><div className="flex items-center gap-3"><strong>{money(entry.valueCents)}</strong><FinanceEntryControls entry={entry} onEdit={() => setEditingEntry(entry)} /></div></li>)}</ul> : <p className="py-14 text-center text-sm text-muted-foreground">Nenhum lançamento para este paciente.</p>}
+      {entries.length ? <ul className="mt-5 divide-y">{entries.map((entry) => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{entry.description}</p><p className="text-xs text-muted-foreground">{formatBrazilianDate(entry.date)} · {entry.category} · {formatStatusLabel(entry.status)}</p></div><div className="flex items-center gap-3"><strong className={entry.type === "receita" ? "text-income" : "text-expense"}>{money(entry.valueCents)}</strong><FinanceEntryControls entry={entry} onEdit={() => setEditingEntry(entry)} /></div></li>)}</ul> : <p className="py-14 text-center text-sm text-muted-foreground">Nenhum lançamento para este paciente.</p>}
     </Card>
     <FinanceEntryDialog open={editingEntry !== null} onOpenChange={(next) => !next && setEditingEntry(null)} initialType={editingEntry?.type ?? "receita"} patients={[{ id: patient.id, name: patient.name }]} defaultPatientId={patient.id} entry={editingEntry} />
   </div>;
@@ -163,4 +164,4 @@ function FinanceTab({ patient }: { patient: PatientView }) {
 
 function Info({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) { return <div className="flex gap-3"><Icon className="mt-0.5 size-4 text-muted-foreground" /><div><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm">{value}</p></div></div>; }
 function Consent({ label, granted }: { label: string; granted: boolean }) { return <div className="mb-4 flex items-center justify-between"><span className="flex items-center gap-2 text-sm">{granted ? <CheckCircle2 className="size-4 text-success" /> : <ShieldCheck className="size-4 text-muted-foreground" />}{label}</span><span className="text-xs">{granted ? "Revogar" : "Não autorizado"}</span></div>; }
-function Metric({ label, value }: { label: string; value: string }) { return <Card className="p-5"><p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-bold">{value}</p></Card>; }
+function Metric({ label, value }: { label: string; value: string }) { return <Card className="p-5"><p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-bold tabular-nums text-income">{value}</p></Card>; }

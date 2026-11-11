@@ -16,7 +16,7 @@ function SheetContent({ className, children, side = "right", ...props }: React.C
       <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-950/55 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
       <SheetPrimitive.Content className={cn("fixed z-50 bg-card p-6 text-card-foreground shadow-xl outline-none transition duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out", side === "left" && "data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left", side === "right" && "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right", sideClasses[side], className)} {...props}>
         {children}
-        <SheetPrimitive.Close className="absolute right-3 top-3 inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+        <SheetPrimitive.Close className="absolute right-3 top-3 inline-flex size-11 items-center justify-center rounded-md hover:bg-interaction-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <X aria-hidden="true" className="size-4" /><span className="sr-only">Fechar</span>
         </SheetPrimitive.Close>
       </SheetPrimitive.Content>

@@ -3,7 +3,10 @@ import { AppShell } from "@/components/appShell";
 import { getUserUiPreference } from "@/services/ui-preferences/ui-preferences";
 import { getAppShellView } from "@/services/app-shell/app-shell";
 import { searchPatients } from "@/services/patients/patients";
-import { getWhatsAppConfig } from "@/services/notifications/whatsapp-config";
+import { getWhatsAppConfig, isWhatsAppSandbox } from "@/services/notifications/whatsapp-config";
+import { prisma } from "@/lib/prisma";
+import { LEGAL_VERSION } from "@/constants/legal";
+import { redirect } from "next/navigation";
 
 export default async function PrivateLayout({
   children
@@ -11,11 +14,14 @@ export default async function PrivateLayout({
   children: React.ReactNode;
 }>) {
   const user = await requireUser();
+  const acceptance = await prisma.legalAcceptance.findUnique({ where: { userId_version: { userId: user.id, version: LEGAL_VERSION } } });
+  if (!acceptance) redirect("/aceite");
   const [preference, shell, patients] = await Promise.all([
     getUserUiPreference(user.id),
     getAppShellView(user.id),
     searchPatients(user.id),
   ]);
+  const templateSchedulingAvailable = Boolean(getWhatsAppConfig()) && !isWhatsAppSandbox();
 
   return (
     <AppShell
@@ -30,7 +36,8 @@ export default async function PrivateLayout({
         emailConsent: patient.emailConsent,
         whatsappConsent: patient.whatsappConsent,
       }))}
-      whatsappConfigured={Boolean(getWhatsAppConfig())}
+      whatsappConfigured={templateSchedulingAvailable}
+      whatsappTemplateSchedulingAvailable={templateSchedulingAvailable}
       initialStep={preference.onboardingStep}
       initiallyOpen={!preference.onboardingCompletedAt && !preference.onboardingSkippedAt}
     >

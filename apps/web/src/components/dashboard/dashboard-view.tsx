@@ -341,8 +341,8 @@ export function DashboardView({
                       outerRadius={85}
                       paddingAngle={3}
                     >
-                      <Cell fill="var(--success)" />
-                      <Cell fill="var(--warning)" />
+                      <Cell fill="var(--income)" />
+                      <Cell fill="var(--expense)" />
                     </Pie>
                     <Legend wrapperStyle={{ fontSize: 12 }} />
                   </PieChart>
@@ -357,7 +357,7 @@ export function DashboardView({
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Despesa</p>
-                  <strong className="text-warning">
+                  <strong className="text-expense">
                     {formatBRL(financeSummary.effectiveExpense / 100)}
                   </strong>
                 </div>
@@ -479,6 +479,7 @@ export function DashboardView({
           }
           icon={Wallet}
           accent="bg-brand-soft text-primary"
+          valueTone={financeSummary.effectiveBalance < 0 ? "text-expense" : "text-income"}
         />
         <SummaryCard
           href="/financeiro?tab=receitas&period=1m"
@@ -489,7 +490,8 @@ export function DashboardView({
               : formatBRL(financeSummary.expectedRevenue / 100)
           }
           icon={TrendingUp}
-          accent="bg-success/15 text-success"
+          accent="bg-income/10 text-income"
+          valueTone="text-income"
         />
         <SummaryCard
           href="/financeiro?tab=receitas&status=pendentes"
@@ -500,7 +502,8 @@ export function DashboardView({
               : formatBRL(financeSummary.expectedRevenue / 100)
           }
           icon={AlertCircle}
-          accent="bg-warning/15 text-warning"
+          accent="bg-income/10 text-income"
+          valueTone="text-income"
         />
       </section>
     ),
@@ -649,12 +652,14 @@ function SummaryCard({
   value,
   icon: Icon,
   accent,
+  valueTone,
 }: {
   href: string;
   label: string;
   value: string;
   icon: React.ElementType;
   accent: string;
+  valueTone?: string;
 }) {
   return (
     <Link href={href}>
@@ -669,7 +674,7 @@ function SummaryCard({
             <Icon className="size-4" />
           </span>
         </div>
-        <p className="mt-3 text-2xl font-bold">{value}</p>
+        <p className={cn("mt-3 text-2xl font-bold tabular-nums", valueTone)}>{value}</p>
       </Card>
     </Link>
   );

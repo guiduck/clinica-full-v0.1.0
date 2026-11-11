@@ -40,6 +40,7 @@ export async function getMessageInbox(userId: string): Promise<MessageInboxView>
       status: message.status,
       subject: message.subject,
       body: message.bodyText,
+      templateKey: message.templateKey,
       scheduledFor: message.scheduledFor.toISOString(),
       lastError: message.lastError,
     })),

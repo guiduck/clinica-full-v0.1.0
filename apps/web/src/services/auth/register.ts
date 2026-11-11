@@ -4,6 +4,7 @@ import { createAPIError } from "@/lib/errors/create-api-error";
 import type { APIResponse, UserDTO } from "@/types/api";
 import { isEmailVerificationRequired } from "@/services/email/email-config";
 import { sendAccountVerification } from "@/services/auth/email-flows";
+import { LEGAL_VERSION } from "@/constants/legal";
 
 type RegisterUserInput = {
   name: string;
@@ -37,6 +38,7 @@ export async function registerUser(input: RegisterUserInput): Promise<APIRespons
       cpf,
       passwordHash: hashPassword(input.password),
       emailVerifiedAt: requiresEmailVerification ? null : new Date(),
+      legalAcceptances: { create: { version: LEGAL_VERSION } },
     }
   });
 

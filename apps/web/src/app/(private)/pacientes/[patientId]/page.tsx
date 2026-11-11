@@ -3,6 +3,8 @@ import { PatientProfileView } from "@/components/patients/patient-profile-view";
 import { requireUser } from "@/lib/auth/require-user";
 import { getPatient } from "@/services/patients/patients";
 import { getClinicalRecord } from "@/services/clinical/clinical-records";
+import { listPatientDocuments } from "@/services/documents/patient-documents";
+import { isDocumentStorageConfigured } from "@/services/storage/r2-storage";
 
 type Props = {
   params: Promise<{
@@ -19,7 +21,10 @@ export default async function PatientDetailPage({ params, searchParams }: Props)
   if (!patient) {
     notFound();
   }
-  const clinicalRecord = await getClinicalRecord(user.id, patientId);
+  const [clinicalRecord, documents] = await Promise.all([
+    getClinicalRecord(user.id, patientId),
+    listPatientDocuments(user.id, patientId),
+  ]);
 
   const query = await searchParams;
   const allowed = ["geral", "anamnese", "agenda", "prontuario", "financeiro", "documentos"] as const;
@@ -70,5 +75,5 @@ export default async function PatientDetailPage({ params, searchParams }: Props)
       status: appointment.status,
       type: appointment.type,
     })),
-  }} clinicalRecord={clinicalRecord} initialTab={initialTab} />;
+  }} clinicalRecord={clinicalRecord} initialTab={initialTab} documents={documents} storageReady={isDocumentStorageConfigured()} />;
 }

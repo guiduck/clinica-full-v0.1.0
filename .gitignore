@@ -1,5 +1,7 @@
 node_modules/
 .next/
+.next-dev/
+.playwright-cli/
 out/
 dist/
 build/
@@ -18,6 +20,9 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+.data/
+output/pdf/
+tmp/pdfs/
 
 # Google OAuth credentials downloaded from Google Cloud Console.
 # Production uses only AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET from the environment.

@@ -2,9 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
+  outputFileTracingRoot: process.cwd(),
   poweredByHeader: false,
   reactStrictMode: true,
   experimental: {
+    serverActions: { bodySizeLimit: "12mb" },
     optimizePackageImports: ["lucide-react", "radix-ui"]
   },
   async headers() {
@@ -16,6 +19,20 @@ const nextConfig: NextConfig = {
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }
       ]
+    }, {
+      source: "/api/document-signing/:path*",
+      headers: [
+        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+      ],
+    }, {
+      source: "/assinar/:path*",
+      headers: [
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      ],
     }];
   }
 };

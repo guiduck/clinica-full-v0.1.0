@@ -7,7 +7,8 @@ const globalForPrisma = globalThis as unknown as {
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"]
+    // Prisma error logs can include mutation inputs. Report safe domain codes at boundaries.
+    log: process.env.NODE_ENV === "development" ? ["warn"] : []
   });
 
 if (process.env.NODE_ENV !== "production") {

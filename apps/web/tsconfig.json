@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2017",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": false,
     "skipLibCheck": true,
     "strict": true,
@@ -19,16 +23,26 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": [
+        "./src/*"
+      ]
     }
   },
   "include": [
+    ".next/types/**/*.ts",
     "next-env.d.ts",
+    "next.config.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
     "vitest.config.ts",
-    "next.config.ts",
+    ".next-dev/types/**/*.ts",
     ".next/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "references", ".agents", ".cursor", ".specify"]
+  "exclude": [
+    "node_modules",
+    "references",
+    ".agents",
+    ".cursor",
+    ".specify"
+  ]
 }

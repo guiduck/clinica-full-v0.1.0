@@ -1,5 +1,63 @@
 # Roadmap
 
+## Rebuild da versão anterior confirmado na VPS — 2026-11-11
+
+O rebuild executado pelo usuário terminou e o healthcheck público retornou HTTP 200 após o 502 inicial de startup. Os novos fluxos ainda não estão publicados: páginas jurídicas públicas permanecem provisórias e a rota de assinatura retorna 404. As alterações locais continuam sem commit/push. Próximo passo de entrega: publicar/disponibilizar o código novo e então atualizar a VPS conforme o guia, com backup e preservação dos secrets. A saúde HTTP não comprova a homologação Twilio/R2/IA ou do worker.
+
+## Complemento de diagnóstico Twilio — 2026-11-11
+
+Token configurado e validado por leitura na Twilio (HTTP 200). Remetente próprio retornou **OFFLINE** e endpoints/método de callback ainda precisam ser configurados no console. Criados trecho secreto ignorado `.env.vps.merge` e guia `docs/vps-final-env-setup.md` para mesclar os valores e aplicar a atualização preservando secrets de produção. Corrigido parâmetro `Channel=whatsapp` no diagnóstico remoto. Nenhum console externo ou VPS foi alterado.
+
+## Complemento de homologação R2 — 2026-11-11
+
+R2 passou no teste real de escrita/leitura/remoção de objeto temporário. Credenciais R2 e chave OpenAI fornecidas no `.env` foram sincronizadas com o `.env.local`, que antes as sobrescrevia com valores vazios; driver ativo passou para R2. O usuário optou pelas mesmas credenciais R2 na produção. Permanecem Auth Token Twilio, endpoint público para o teste local e dados do operador jurídico; a chave OpenAI está configurada, com chamada real ainda não homologada. Nenhum deploy ou envio de mensagem foi feito. Este complemento substitui a lista antiga de credenciais pendentes dos checkpoints abaixo.
+
+## Checkpoint de documentos, assinatura e assistente — 2026-11-11
+
+Status: `fluxos implementados e validados localmente; homologação real e publicação pendentes`.
+
+- Avançaram editor persistido/versionado, PDF, uploads privados, assinatura simples do paciente adulto com OTP/canvas/evidências, arquivamento e recibos reais de pagamentos efetivados.
+- Assistente do terapeuta por WhatsApp: vínculo verificado, menu, texto/áudio, transcrição, extração e confirmação obrigatória por código antes de cadastrar paciente/receita/despesa. Nova fila PostgreSQL/BullMQ/Redis. IA foi autorizada explicitamente pelo usuário, ampliando o escopo histórico do plano 003.
+- Termos/privacidade públicos com operador por env, aceite versionado e ativação separada da IA; tokens visuais financeiros e hovers padronizados.
+- Gate: 78 arquivos/245 testes, lint, typecheck e build aprovados; smoke real de banco/filas/arquivos/OGG/PDF com provedores simulados. Migration nova aplicada localmente. Nenhum envio externo ou deploy.
+- Faltam credenciais Twilio/R2/OpenAI, webhook público, identidade jurídica e homologação de e-mail/sender/aprovações Meta. Produção usa R2 e preserva a chave clínica existente. Páginas não garantem aprovação Google; assinatura simples não substitui certificação/autoria profissional.
+- Guia: `docs/release-documents-whatsapp.md`. Próxima spec: `docs/next-spec-production-homologation.md`, focada em homologação e recuperação operacional. Checkpoints abaixo são históricos.
+
+## Checkpoint de templates registrados e envio manual — 2026-11-06
+
+Status: `implementado e validado localmente; remetente próprio/aprovações/token e publicação pendentes`.
+
+- Catálogo acompanha os cinco textos operacionais alterados pelo usuário; aniversário mantém o original e mensagem pessoal não muda.
+- Templates fixos com preenchimento automático, sobrescrita de variáveis e prévia; qualquer modelo ou texto livre pode abrir WhatsApp por link manual, sem fila ou confirmação de entrega.
+- Consultas carregadas sob demanda, com escopo de proprietário/paciente e limite de 20. Servidor preserva texto fixo e mesma ordem das variáveis.
+- Sandbox não é usado para templates personalizados; Account SID/HX locais preparados, token ainda ausente. Guia de ambiente e de limitações revisado.
+- Validação aprovada: lint, typecheck, 74 arquivos/229 testes e build de produção; nenhum envio real ou smoke na VPS. Sem migration nova nesta rodada.
+- A próxima especificação documental continua em docs/next-spec-document-versions-and-signatures.md; ativação Twilio e smoke externo permanecem dependências operacionais.
+
+## Checkpoint R2 e documentos privados — 2026-11-01
+
+Status: `implementado; credenciais, migration e smoke no bucket/VPS pendentes`.
+
+- R2 configurado para `clients/clinica-full`, usando `documents/<userId>/<patientId>` e `images/<userId>`; endpoint e prefixo preenchidos nos ambientes locais e exemplos, credenciais ainda vazias.
+- Documentos de paciente passam a gerar/salvar PDFs reais com cabeçalho/marca d’água, aceitar uploads PDF/PNG/JPG, listar arquivos e emitir download autorizado com GET assinado de 60 segundos.
+- Configurações salva a marca d’água automaticamente, normaliza a imagem e preserva a referência no PostgreSQL.
+- Migration `20261101000100_private_document_storage` cria `PatientDocument` e `UserWatermark`. Nenhum documento existente é apagado; assinatura e recibos permanecem pendentes.
+- Guia de credenciais, CORS e deploy: `docs/r2-storage-guide.md`; teste operacional: `npm run storage:check`.
+- Validação: Prisma generate/validate, Compose config, lint, typecheck e build aprovados; suíte completa com 69 arquivos/210 testes e mais dois testes focados de processamento de marca d’água aprovados. Não houve gravação real no R2, pois as credenciais estão vazias.
+- Próximo brief de documentos: `docs/next-spec-document-versions-and-signatures.md`. Push/inbox e sender próprio seguem nas trilhas já registradas.
+
+## Checkpoint de modelos WhatsApp, PWA e minutas documentais — 2026-10-21
+
+Status: `implementado localmente; migration, Content SIDs e publicação pendentes`.
+
+- Mensagens WhatsApp programadas deixaram de aceitar corpo arbitrário: o compositor expõe somente variáveis dos sete modelos cadastrados e o worker usa `ContentSid`/`ContentVariables`.
+- O texto livre de cada modelo é limitado a 1.600 caracteres, quebras de linha são normalizadas e o corpo final também é validado em 1.600. Mensagem totalmente livre abre `wa.me`, não entra na fila e não finge confirmação no inbox.
+- O catálogo copiável para aprovação e configuração fica em `docs/whatsapp-template-catalog.md`; a migration `20261021000100_whatsapp_content_templates` preserva modelo, SID e variáveis no PostgreSQL.
+- O app ganhou manifest, ícones, aviso de instalação e service worker com suporte básico a Push, sem cache de páginas privadas ou dados clínicos. Assinatura e disparo Web Push ficam para o próximo slice.
+- Os seis tipos de documento do paciente agora abrem minutas iniciais completas e editáveis. Persistência, PDF e assinatura continuam explicitamente indisponíveis.
+- Gate local aprovado: Prisma generate/validate, lint, typecheck, 64 arquivos/195 testes em execução sequencial e build de produção com 31 rotas. A execução paralela repetiu apenas o timeout conhecido do teste financeiro, que passou isolado e no gate sequencial; permanecem avisos do Recharts em jsdom e de múltiplos lockfiles.
+- Próximo brief: `docs/next-spec-pwa-push-and-whatsapp-inbox.md`; onboarding de sender individual permanece em `docs/next-spec-whatsapp-senders-per-professional.md`.
+
 ## Checkpoint de fila, inbox e notificações persistentes — 2026-09-23
 
 Status: `implementado e validado localmente; migration, Twilio e smoke na VPS pendentes`.

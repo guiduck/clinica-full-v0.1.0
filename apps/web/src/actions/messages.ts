@@ -6,6 +6,17 @@ import { getDomainErrorMessage } from "@/lib/errors/domain-errors";
 import { cancelScheduledMessage } from "@/services/messages/scheduled-messages";
 import { scheduleCustomMessage } from "@/services/messages/schedule-message";
 import { scheduledMessageSchema } from "@/utils/validators/scheduled-message";
+import { getMessageAppointments } from "@/services/messages/message-appointments";
+
+export async function getMessageAppointmentsAction(patientId: string) {
+  const user = await requireUser();
+  if (!patientId || patientId.length > 100) return { ok: false as const, appointments: [], message: "Selecione um paciente válido." };
+  try {
+    return { ok: true as const, appointments: await getMessageAppointments(user.id, patientId) };
+  } catch {
+    return { ok: false as const, appointments: [], message: "Não foi possível carregar as consultas. Você pode preencher as variáveis manualmente." };
+  }
+}
 
 export async function scheduleMessageAction(input: unknown) {
   const user = await requireUser();

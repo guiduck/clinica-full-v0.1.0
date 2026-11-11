@@ -34,6 +34,10 @@ model User {
   clinicalAnamneses    ClinicalAnamnesis[]
   clinicalEvolutions   ClinicalEvolution[]
   googleCalendar       GoogleCalendarConnection?
+  patientDocuments     PatientDocument[]
+  watermark            UserWatermark?
+  whatsappAssistant    WhatsAppAssistant?
+  legalAcceptances     LegalAcceptance[]
 }
 
 model AuthToken {
@@ -204,6 +208,7 @@ model Patient {
   financeEntries               FinanceEntry[]
   clinicalAnamnesis            ClinicalAnamnesis?
   clinicalEvolutions           ClinicalEvolution[]
+  documents                    PatientDocument[]
 
   @@unique([userId, normalizedPhone])
   @@unique([userId, normalizedCpf])
@@ -266,6 +271,120 @@ model Appointment {
   @@index([userId, startsAt])
   @@index([patientId, startsAt])
   @@index([recurrenceGroupId])
+}
+
+model PatientDocument {
+  id               String                    @id @default(cuid())
+  userId           String
+  patientId        String
+  title            String
+  storageKey       String                    @unique
+  contentType      String
+  sizeBytes        Int
+  createdAt        DateTime                  @default(now())
+  rootId           String?
+  version          Int                       @default(1)
+  encryptedSource  String?
+  sha256           String?
+  archivedAt       DateTime?
+  signatureRequest DocumentSignatureRequest?
+  events           DocumentEvent[]
+  user             User                      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  patient          Patient                   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+
+  @@unique([rootId, version])
+  @@index([userId, patientId, createdAt])
+}
+
+model DocumentSignatureRequest {
+  id                String          @id @default(cuid())
+  documentId        String          @unique
+  tokenHash         String          @unique
+  signerName        String
+  signerEmail       String
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  codeHash          String?
+  codeExpiresAt     DateTime?
+  codeAttempts      Int             @default(0)
+  codeSentAt        DateTime?
+  codeSendCount     Int             @default(0)
+  verificationHash  String?
+  verifiedAt        DateTime?
+  signedAt          DateTime?
+  signedStorageKey  String?         @unique
+  signedSha256      String?
+  encryptedEvidence String?
+  createdAt         DateTime        @default(now())
+  document          PatientDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+}
+
+model DocumentEvent {
+  id         String          @id @default(cuid())
+  documentId String
+  kind       String
+  actorId    String
+  createdAt  DateTime        @default(now())
+  document   PatientDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@index([documentId, createdAt])
+}
+
+model LegalAcceptance {
+  id        String   @id @default(cuid())
+  userId    String
+  version   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, version])
+}
+
+model WhatsAppAssistant {
+  id               String         @id @default(cuid())
+  userId           String         @unique
+  phone            String?        @unique
+  pendingPhone     String?
+  pairingHash      String?        @unique
+  pairingExpiresAt DateTime?
+  enabled          Boolean        @default(false)
+  verifiedAt       DateTime?
+  consentVersion   String?
+  encryptedState   String?
+  stateExpiresAt   DateTime?
+  lastInboundAt    DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs             AssistantJob[]
+}
+
+model AssistantJob {
+  id                String            @id @default(cuid())
+  assistantId       String
+  dedupeKey         String            @unique
+  direction         String
+  encryptedPayload  String
+  status            String            @default("pending")
+  attempts          Int               @default(0)
+  availableAt       DateTime          @default(now())
+  lockedAt          DateTime?
+  providerMessageId String?
+  resultId          String?
+  lastError         String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  assistant         WhatsAppAssistant @relation(fields: [assistantId], references: [id], onDelete: Cascade)
+
+  @@index([status, availableAt])
+  @@index([assistantId, createdAt])
+}
+
+model UserWatermark {
+  userId     String   @id
+  storageKey String   @unique
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
 
 model ClinicalAnamnesis {
@@ -421,6 +540,9 @@ model ScheduledMessage {
   subject               String?
   bodyText              String
   bodyHtml              String?
+  templateKey           String?
+  providerTemplateId    String?
+  templateVariables     Json?
   scheduledFor          DateTime
   provider              String
   providerMessageId     String?                @unique

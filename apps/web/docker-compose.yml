@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: clinica
       POSTGRES_PASSWORD: clinica
     ports:
-      - "5433:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
       - clinica_agil_postgres:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +22,7 @@ services:
     container_name: clinica-agil-redis
     restart: unless-stopped
     ports:
-      - "6380:6379"
+      - "127.0.0.1:6380:6379"
     volumes:
       - clinica_agil_redis:/data
     command: ["redis-server", "--appendonly", "yes"]

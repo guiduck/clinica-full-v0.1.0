@@ -2,9 +2,13 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/errors/domain-errors";
 import { assertPatientFinancialReady } from "@/services/patient-financial-profiles/patient-financial-profiles";
-import { getWhatsAppConfig } from "@/services/notifications/whatsapp-config";
-import { buildAppointmentConfirmationMessage } from "@/services/notifications/appointment-confirmation-message";
-import { buildAppointmentReminderMessage } from "@/services/notifications/appointment-reminder-message";
+import { getWhatsAppConfig, isWhatsAppSandbox } from "@/services/notifications/whatsapp-config";
+import {
+  buildWhatsAppTemplateVariables,
+  getWhatsAppTemplateDefinition,
+} from "@/constants/whatsapp-message-templates";
+import { getWhatsAppTemplateId } from "@/services/notifications/whatsapp-template-config";
+import { formatBrazilianDate, formatTime24 } from "@/utils/formatters";
 import {
   createScheduledMessage,
   enqueueCommittedMessages,
@@ -57,8 +61,14 @@ export async function createAppointmentWithConfirmation(
 
   const financialProfile = await assertPatientFinancialReady(userId, patient.id);
 
+  const confirmationContentSid = getWhatsAppTemplateId("appointment_confirmation");
+  const reminderContentSid = getWhatsAppTemplateId("appointment_reminder");
   const notificationScheduled =
-    Boolean(getWhatsAppConfig()) && patient.whatsappConsent;
+    Boolean(getWhatsAppConfig()) &&
+    !isWhatsAppSandbox() &&
+    patient.whatsappConsent &&
+    Boolean(confirmationContentSid) &&
+    Boolean(reminderContentSid);
 
   for (const occurrence of occurrences) {
     if (await hasAppointmentOverlap(userId, occurrence.startsAt, occurrence.endsAt)) {
@@ -99,6 +109,18 @@ export async function createAppointmentWithConfirmation(
       created.push(createdAppointment);
 
       if (notificationScheduled && occurrence.index === 0) {
+        const template = getWhatsAppTemplateDefinition("appointment_confirmation");
+        if (!template || !confirmationContentSid) {
+          throw new Error("Modelo de confirmação indisponível.");
+        }
+        const variables = {
+          patientName: patient.name,
+          professionalName: patient.user.name,
+          appointmentDate: formatBrazilianDate(occurrence.startsAt),
+          appointmentTime: formatTime24(occurrence.startsAt),
+          appointmentType: input.type ?? "Consulta",
+          freeText: "Sem observações adicionais",
+        };
         const attempt = await tx.notificationAttempt.create({
           data: {
             userId,
@@ -116,11 +138,10 @@ export async function createAppointmentWithConfirmation(
           channel: "whatsapp",
           purpose: "appointment_confirmation",
           recipientAddress: patient.normalizedPhone,
-          bodyText: buildAppointmentConfirmationMessage({
-            patientName: patient.name,
-            therapistName: patient.user.name,
-            startsAt: occurrence.startsAt,
-          }),
+          bodyText: template.render(variables),
+          templateKey: template.key,
+          providerTemplateId: confirmationContentSid,
+          templateVariables: buildWhatsAppTemplateVariables(template, variables),
           scheduledFor: now,
           provider: "twilio",
           dedupeKey: `appointment-confirmation:${createdAppointment.id}`,
@@ -132,6 +153,17 @@ export async function createAppointmentWithConfirmation(
         occurrence.startsAt.getTime() - 24 * 60 * 60 * 1000,
       );
       if (notificationScheduled && reminderAt > now) {
+        const template = getWhatsAppTemplateDefinition("appointment_reminder");
+        if (!template || !reminderContentSid) {
+          throw new Error("Modelo de lembrete indisponível.");
+        }
+        const variables = {
+          patientName: patient.name,
+          professionalName: patient.user.name,
+          appointmentDate: formatBrazilianDate(occurrence.startsAt),
+          appointmentTime: formatTime24(occurrence.startsAt),
+          freeText: "Sem observações adicionais",
+        };
         const reminder = await createScheduledMessage(tx, {
           userId,
           patientId: patient.id,
@@ -139,11 +171,10 @@ export async function createAppointmentWithConfirmation(
           channel: "whatsapp",
           purpose: "appointment_reminder",
           recipientAddress: patient.normalizedPhone,
-          bodyText: buildAppointmentReminderMessage({
-            patientName: patient.name,
-            therapistName: patient.user.name,
-            startsAt: occurrence.startsAt,
-          }),
+          bodyText: template.render(variables),
+          templateKey: template.key,
+          providerTemplateId: reminderContentSid,
+          templateVariables: buildWhatsAppTemplateVariables(template, variables),
           scheduledFor: reminderAt,
           provider: "twilio",
           dedupeKey: `appointment-reminder:${createdAppointment.id}`,

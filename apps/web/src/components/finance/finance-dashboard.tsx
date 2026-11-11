@@ -32,6 +32,7 @@ import {
   YAxis,
 } from "recharts";
 import { CapabilityNotice } from "@/components/feedback/capability-notice";
+import { generateReceiptAction } from "@/actions/documents";
 import {
   FinanceEntryControls,
   FinanceEntryDialog,
@@ -59,6 +60,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { FinanceEntryView, FinancePatientOption } from "@/types/finance";
+import type { IssuedReceiptView } from "@/types/documents";
 import {
   buildFinanceSummary,
   filterFinanceEntries,
@@ -168,9 +170,11 @@ function rangeFor(period: string, from: string, to: string) {
 export function FinanceDashboard({
   entries,
   patients,
+  receipts = [],
 }: {
   entries: FinanceEntryView[];
   patients: FinancePatientOption[];
+  receipts?: readonly IssuedReceiptView[];
 }) {
   const search = useSearchParams();
   const router = useRouter();
@@ -218,6 +222,7 @@ export function FinanceDashboard({
     end: range.end,
   });
   const active = filtered.filter((entry) => entry.status !== "cancelado");
+  const filteredTotal = active.reduce((total, entry) => total + (entry.type === "receita" ? entry.valueCents : -entry.valueCents), 0);
   const summary = buildFinanceSummary(filtered);
   const effectiveRevenue = summary.effectiveRevenue;
   const effectiveExpense = summary.effectiveExpense;
@@ -255,12 +260,15 @@ export function FinanceDashboard({
     primaryContent = (
       <EmptyPanel
         icon={Receipt}
-        title="Nenhum recibo emitido"
+        title="Recibos de pagamento"
         text="Selecione uma receita efetivada para emitir o primeiro recibo."
         action="Emitir recibo"
         onAction={() => setReceiptOpen(true)}
       />
     );
+  }
+  if (tab === "recibos" && receipts.length > 0) {
+    primaryContent = <div className="mt-5 space-y-4"><p className="text-sm text-muted-foreground">Recibos internos gerados a partir de pagamentos efetivados. Não substituem Receita Saúde ou nota fiscal.</p><Button variant="outline" onClick={() => setReceiptOpen(true)}>Emitir recibo</Button><ul className="divide-y">{receipts.map((receipt) => <li key={receipt.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p className="font-medium">{receipt.title}</p><p className="text-sm text-muted-foreground">{receipt.patientName}</p></div><Button variant="outline" asChild><a href={`/api/patient-documents/${receipt.id}`} target="_blank" rel="noreferrer">Baixar recibo</a></Button></li>)}</ul>{receipts.length >= 100 && <p className="text-xs text-muted-foreground">Exibindo os 100 recibos mais recentes.</p>}</div>;
   }
   if (isTable) {
     primaryContent = (
@@ -375,17 +383,8 @@ export function FinanceDashboard({
           </button>
           <span>
             Total filtrado:{" "}
-            <strong className="text-success">
-              {money(
-                active.reduce(
-                  (sum, item) =>
-                    sum +
-                    (item.type === "receita"
-                      ? item.valueCents
-                      : -item.valueCents),
-                  0,
-                ),
-              )}
+            <strong className={filteredTotal < 0 ? "text-expense" : "text-income"}>
+              {money(filteredTotal)}
             </strong>
           </span>
         </div>
@@ -413,8 +412,8 @@ export function FinanceDashboard({
             innerRadius={48}
             outerRadius={78}
           >
-            <Cell fill="var(--success)" />
-            <Cell fill="var(--warning)" />
+            <Cell fill="var(--income)" />
+            <Cell fill="var(--expense)" />
           </Pie>
           <ChartTooltip formatter={(v) => money(Number(v))} />
           <Legend />
@@ -431,8 +430,8 @@ export function FinanceDashboard({
           <YAxis tickFormatter={(v) => `R$${Number(v) / 100}`} />
           <ChartTooltip formatter={(v) => money(Number(v))} />
           <Bar dataKey="value" radius={[5, 5, 0, 0]}>
-            <Cell fill="var(--success)" />
-            <Cell fill="var(--destructive)" />
+            <Cell fill="var(--income)" />
+            <Cell fill="var(--expense)" />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -475,23 +474,23 @@ export function FinanceDashboard({
           }
         />
       </div>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Card className="min-h-[560px] p-5">
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Card className="min-h-[560px] min-w-0 max-w-full p-5">
           <Tabs
             value={tab}
             onValueChange={(value) =>
               patchQuery({ tab: value === "todos" ? null : value })
             }
           >
-            <TabsList className="grid w-full grid-cols-5">
+            <div className="max-w-full overflow-x-auto"><TabsList className="flex w-max min-w-full">
               <>
                 {tabs.map((item) => (
-                  <TabsTrigger key={item.key} value={item.key}>
+                  <TabsTrigger key={item.key} value={item.key} className="flex-1 whitespace-nowrap">
                     {item.label}
                   </TabsTrigger>
                 ))}
               </>
-            </TabsList>
+            </TabsList></div>
           </Tabs>
           {primaryContent}
         </Card>
@@ -509,25 +508,25 @@ export function FinanceDashboard({
               label="Saldo"
               value={money(effectiveRevenue - effectiveExpense)}
               icon={Wallet}
-              tone="text-primary"
+              tone={effectiveRevenue < effectiveExpense ? "text-expense" : "text-income"}
             />
             <Metric
               label="Receita efetivada"
               value={money(effectiveRevenue)}
               icon={TrendingUp}
-              tone="text-success"
+              tone="text-income"
             />
             <Metric
               label="Despesa efetivada"
               value={money(effectiveExpense)}
               icon={TrendingDown}
-              tone="text-warning"
+              tone="text-expense"
             />
             <Metric
               label="Receita prevista"
               value={money(expected)}
               icon={AlertCircle}
-              tone="text-destructive"
+              tone="text-income"
             />
           </Card>
           <Card className="p-4">
@@ -635,7 +634,7 @@ function FinanceTable({
   onEdit: (entry: FinanceEntryView) => void;
 }) {
   return (
-    <div className="mt-5 overflow-x-auto">
+    <div className="mt-5 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Lançamentos financeiros. Role para os lados para ver todas as colunas.">
       <table className="w-full min-w-[780px] text-sm">
         <thead>
           <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -662,7 +661,7 @@ function FinanceTable({
                 </td>
                 <td
                   className={
-                    entry.type === "receita" ? "text-success" : "text-warning"
+                    entry.type === "receita" ? "text-income" : "text-expense"
                   }
                 >
                   {entry.type === "receita" ? "Receita" : "Despesa"}
@@ -676,7 +675,7 @@ function FinanceTable({
                 <td
                   className={cn(
                     "text-right font-semibold",
-                    entry.type === "receita" ? "text-success" : "text-warning",
+                    entry.type === "receita" ? "text-income" : "text-expense",
                   )}
                 >
                   {money(entry.valueCents)}
@@ -781,67 +780,23 @@ function CategoriesPanel() {
   );
 }
 
-function ReceiptDialog({
-  open,
-  onOpenChange,
-  entries,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  entries: FinanceEntryView[];
+function ReceiptDialog({ open, onOpenChange, entries }: {
+  open: boolean; onOpenChange: (open: boolean) => void; entries: FinanceEntryView[];
 }) {
   const [selected, setSelected] = React.useState("");
-  const [blocked, setBlocked] = React.useState(false);
-  return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Emitir recibo</DialogTitle>
-            <DialogDescription>
-              Selecione uma receita efetivada para montar o recibo.
-            </DialogDescription>
-          </DialogHeader>
-          {entries.length ? (
-            <Select value={selected} onValueChange={setSelected}>
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione um lançamento" />
-              </SelectTrigger>
-              <SelectContent>
-                {entries.map((entry) => (
-                  <SelectItem key={entry.id} value={entry.id}>
-                    {entry.patientName} · {dateBR(entry.date)} ·{" "}
-                    {money(entry.valueCents)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-              Nenhuma receita efetivada está disponível.
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
-            </Button>
-            <Button disabled={!selected} onClick={() => setBlocked(true)}>
-              Continuar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <CapabilityNotice
-        descriptor={{
-          ...unavailable,
-          key: "receipt-generate",
-          title: "Emissão de recibos em preparação",
-          message:
-            "O modelo visual está pronto, mas a geração do documento fiscal ainda não está conectada. Nenhum recibo foi emitido.",
-        }}
-        open={blocked}
-        onOpenChange={setBlocked}
-      />
-    </>
-  );
+  const [pending, start] = React.useTransition();
+  const [feedback, setFeedback] = React.useState("");
+  const [documentId, setDocumentId] = React.useState<string | null>(null);
+  const eligible = entries.filter((entry) => entry.type === "receita" && entry.status === "efetivado" && entry.patientId);
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>Emitir recibo</DialogTitle><DialogDescription>Selecione uma receita efetivada vinculada a um paciente. O recibo interno não substitui nota fiscal ou Receita Saúde.</DialogDescription></DialogHeader>
+    <Select value={selected} onValueChange={setSelected}><SelectTrigger><SelectValue placeholder="Selecione um lançamento" /></SelectTrigger><SelectContent>{eligible.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.patientName} · {dateBR(entry.date)} · {money(entry.valueCents)}</SelectItem>)}</SelectContent></Select>
+    {eligible.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma receita efetivada vinculada a paciente está disponível.</p>}
+    {feedback && <p role="status" className="text-sm">{feedback}</p>}
+    {documentId && <Button asChild variant="outline"><a href={`/api/patient-documents/${documentId}`} target="_blank" rel="noreferrer">Baixar recibo</a></Button>}
+    <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Fechar</Button><Button disabled={pending || !selected} onClick={() => start(async () => {
+      const entry = eligible.find((item) => item.id === selected); if (!entry?.patientId) return;
+      try { const result = await generateReceiptAction(entry.patientId, entry.id); setFeedback(result.message); if (result.ok) setDocumentId(result.documentId); }
+      catch { setFeedback("Não foi possível gerar o recibo."); }
+    })}>{pending ? "Gerando…" : "Gerar PDF"}</Button></DialogFooter>
+  </DialogContent></Dialog>;
 }

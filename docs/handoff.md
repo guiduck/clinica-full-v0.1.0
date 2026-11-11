@@ -1,5 +1,88 @@
 # Handoff
 
+## Conferência do rebuild executado pelo usuário na VPS — 2026-11-11
+
+O usuário atualizou variáveis Twilio e executou o Compose de produção na VPS. O log anexado confirma build concluído, postgres/redis saudáveis, `migrate` com Exited (0) e web/worker iniciados. O curl imediato recebeu 502 enquanto o web estava `health: starting`; consulta pública posterior nesta conferência retornou HTTP 200 com `{"status":"ok"}`. O aviso de buildx não impediu esse build.
+
+Ainda não é deploy dos fluxos novos: `/termos` e `/privacidade` públicos continuam mostrando os placeholders e `GET /api/document-signing/<token-fictício>` retornou 404. O Dockerfile no log corresponde ao HEAD anterior (sem cópia de public nem FFmpeg no worker). As mudanças documentais, de assinatura e do assistente continuam modificadas/não rastreadas no workspace, sem commit/push. É necessário publicá-las/disponibilizá-las no checkout da VPS e repetir o deploy após backup, preservando env/chave clínica. Não afirmar que migration Exit 0 significa aplicação da migration nova se ela não existe no código do servidor.
+
+A leitura direta dos logs atuais por SSH não foi possível porque a sessão automatizada não possui autenticação disponível. Não houve alteração remota. Saúde pública não valida credenciais Twilio/R2/OpenAI nem confirma execução contínua do worker. Para completar essa parte, obter `ps -a` e logs recentes de web/worker/migrate na sessão SSH do usuário.
+
+Log posterior fornecido pelo usuário confirmou web saudável e worker continuamente Up por 9 minutos. O migrate encontrou **9 migrations**, enquanto o workspace possui **12**; o worker remoto ainda inicia pelo entrypoint antigo `src/workers/message-worker.ts`. Isso reforça que o rebuild continua usando o código anterior. A repetição `mensagens recuperadas 1` corresponde à reconciliação a cada 15 segundos de uma mensagem queued dentro do horizonte de 30 dias; não é confirmação de envio, contagem de novos envios ou erro por si só. Uma mensagem futura pode gerar esse log normalmente. Se estiver vencida, conferir data/status/tentativas na fila e o estado do job antes de concluir travamento; não apagar Redis, cancelar ou reenviar mensagens sem diagnóstico.
+
+## Complemento Twilio e instruções VPS — 2026-11-11
+
+Auth Token fornecido no `.env` sincronizado com `.env.local` e `.env.twilio.vps`, sem expor valores. Consulta real somente de leitura autenticou com HTTP 200 e localizou o remetente próprio de produção em **OFFLINE**; webhook/método POST/status callback retornados pela API não correspondem ao endpoint esperado. Nenhum callback ou sender foi alterado e nenhuma mensagem foi enviada. Desenvolvimento continua selecionando Sandbox; produção deve manter o remetente próprio. URLs são endpoints do app na VPS, não valores gerados pela Twilio. `apps/web/.env.vps.merge` ignorado pelo Git foi preparado com os valores já fornecidos e URLs de produção, sem chave clínica/senhas locais. Instruções exatas em `docs/vps-final-env-setup.md`; preservam secrets da VPS e exigem código atualizado antes da recriação dos containers. O verificador remoto recebeu o parâmetro obrigatório `Channel=whatsapp` na listagem v2, conforme documentação e consulta real. Restam ativação do sender/configuração no console, identidade jurídica e aplicação/homologação na VPS; preencher env local não atualiza produção.
+
+## Complemento de configuração — 2026-11-11
+
+O usuário preencheu as credenciais R2 e a chave OpenAI no `.env`. As entradas vazias do `.env.local` estavam sobrescrevendo esses valores; foram sincronizadas somente as variáveis R2/OpenAI e o driver local foi alterado para `r2`, preservando as demais configurações e a chave sensível. `npm run storage:check` passou contra o R2 real: gravou, leu e removeu apenas o objeto temporário de teste. As mesmas credenciais R2 serão utilizadas na produção, conforme solicitado; devem ser mescladas ao `.env` da VPS, sem copiar a chave clínica local nem o arquivo inteiro. OpenAI tem chave configurada, mas inferência real ainda não foi homologada. Restam três grupos de configuração: Auth Token Twilio, URL HTTPS do webhook local e identificação jurídica. A URL da VPS já está definida em `.env.twilio.vps`; ela não encaminha para o computador local. Este complemento atualiza os bloqueios de credenciais descritos nos checkpoints abaixo.
+
+## Atualização de 2026-11-11 — documentos, assinatura e assistente WhatsApp
+
+Estado atual: implementado e exercitado localmente, sem commit/deploy; trabalho local anterior preservado. O gate local não equivale à homologação dos provedores. O guia completo, com fontes, operação e limites, está em `docs/release-documents-whatsapp.md`.
+
+- Documentos: fonte cifrada, SHA-256, famílias/versões imutáveis, reedição, upload/download privado, arquivamento e eventos. Assinatura simples do paciente adulto por link privado, OTP no e-mail cadastrado, sessão HttpOnly curta, aceite/canvas e PDF separado com evidências. IP só mediante proxy confiável configurado. Não há ICP-Brasil/certificado profissional, assinatura de responsável legal ou garantia universal de validade. PDFs externos são preservados sem modificação. Recibos derivam de receitas efetivadas e também aparecem no Financeiro; não são livremente editáveis nem substituem Receita Saúde/nota fiscal. Sete minutas, incluindo contrato e consentimento; comparecimento passou a Declaração.
+- Assistente em Configurações → Mensagens automáticas: vínculo do WhatsApp pessoal por código enviado pelo terapeuta, menu de paciente/receita/despesa, texto ou áudio, FFmpeg e adaptador OpenAI isolado. Zod valida os dados; só `CONFIRMAR <código atual>` digitado salva. Correções invalidam o código; cancelamento/expiração não gravam. Novos pacientes ficam sem consentimentos de mensagens presumidos.
+- PostgreSQL mantém `AssistantJob` cifrado/deduplicado; BullMQ/Redis transporta IDs. Mutação, conclusão do comando e outbox são atômicos. Worker separado existente consome a nova fila, recupera pendências e limita tentativas. Janela de 24h respeitada; entrega ambígua fica incerta sem reenvio automático. Bootstrap carrega `.env.local` antes do Prisma; Compose passa a chave sensível também ao worker e instala FFmpeg.
+- `/termos` e `/privacidade` substituem placeholders, com identificação por env, Google/Limited Use, assinatura, IA, retenção e direitos. Aceite geral versionado no cadastro e em `/aceite` para contas anteriores/Google; ativação do assistente tem aceite separado.
+- Tokens de receita verde/despesa vermelha e hovers suaves padronizados. Corrigido acesso público a assets PWA. Dev/build usam `.next-dev`/`.next`; tracing usa a raiz do app; dados/evidências locais não entram no Docker.
+
+Infra local: Docker iniciado; PostgreSQL próprio em 5434 preservando outro projeto na 5433; Redis 6380. As 12 migrations estão aplicadas localmente, incluindo `20261111000100_documents_signatures_assistant`. Criada chave sensível local porque estava ausente, sem rotacionar chave existente. Driver privado em disco exclusivo de desenvolvimento e FFmpeg portátil em `.data/tools`, com caminho no `.env.local`. **Não sobrescrever a chave clínica da VPS com a chave nova local nem copiar o `.env.local` inteiro para produção.**
+
+Validação: lint/typecheck e build aprovados; 78 arquivos/245 testes na suíte completa. Testes focados cobrem confirmação, repetição/correção, expiração, mídia, OTP, sessão e integridade. Smoke com PostgreSQL, Redis/BullMQ, FFmpeg/OGG, arquivos e PDFs reais passou; Twilio/OpenAI/e-mail foram simulados, sem envio externo. PDF renderizado/inspecionado e revisão autenticada no navegador abriu a biblioteca e salvou nova versão. O primeiro build esbarrou em EPERM do sandbox Windows; o build fora do sandbox passou. Avisos Recharts são conhecidos do jsdom. Evidências ficam em diretórios ignorados.
+
+Bloqueios externos: Auth Token Twilio vazio, URLs públicas de webhook/callback vazias, credenciais R2 vazias, OpenAI ausente no ambiente consultado e identidade jurídica pendente. E-mail está configurado, mas entrega real do OTP não foi comprovada. Sender/aprovações Meta não puderam ser consultados sem token. `integrations:check` informa as pendências sem segredos; `--remote` consulta sender com token. Nenhum console externo ou VPS foi alterado.
+
+Próximo passo: preencher o ambiente ignorado, homologar com telefone/e-mail próprios, áudio autorizado e R2; fazer backup e mesclar as diferenças corretas da VPS antes de publicar. Próximo brief preparado com `specify-prompt-engineer`: `docs/next-spec-production-homologation.md`. Retenção/exclusão assistencial, reconciliação de órfãos e paginação acima de 100 arquivos ainda exigem procedimento próprio. Assinatura do paciente não substitui autoria profissional de documentos clínicos.
+
+## Atualização de 2026-11-06 — catálogo registrado, variáveis e envio por link
+
+- Os cinco textos operacionais removem “Mensagem do consultório:”; aniversário preserva o envelope original após a rejeição da variante curta. Nome e ordem das variáveis não mudaram.
+- Compositor permite programar somente catálogo + variáveis, abrir qualquer modelo por link ou copiar a prévia para texto 100% livre manual. Nomes e consulta preenchem as variáveis, com sobrescrita e restauração; a prévia fixa não é editável para a API.
+- Consultas são buscadas sob demanda por Server Action autenticada, filtradas por usuário/paciente ativo e limitadas a 20. Não há carregamento de agenda adicional no layout. Data anterior exige preenchimento explícito.
+- Servidor valida nomes sobrescritos, rejeita corpo arbitrário/chaves inesperadas e recompõe o texto persistido a partir do mesmo catálogo. Links não entram na fila/inbox nem afirmam entrega; usam o WhatsApp conectado no dispositivo.
+- Sandbox reconhecido pelo remetente compartilhado: modelos personalizados são recusados antes da fila/API; automações de consulta não são criadas nesse modo. Não há fallback silencioso para Body livre.
+- Account SID e sete HX fornecidos foram preenchidos em .env/.env.local ignorados; Auth Token estava vazio e não foi fornecido. .env.twilio.vps ignorado contém apenas o bloco para mesclar na VPS, com token vazio e remetente próprio. Os selos verdes “user initiated” no print não comprovam aprovação “business initiated”; confirmar cada status na Twilio.
+- Telefones brasileiros com DDD recebem +55 ao gerar destinatário API/link. Inbox reconhece endereços canônicos e legados e procura candidatos com/sem DDI, mantendo bloqueio de associação ambígua.
+- Número próprio +15673812105 estava Offline; verificação Meta em análise e ticket #30282458 aberto segundo as evidências do usuário. Nenhum envio real, alteração no console ou deploy foi feito nesta implementação.
+- Guia revisado em docs/vps-twilio-queue-guide.md; próximo brief documental revisado em docs/next-spec-document-versions-and-signatures.md. Validação: lint e typecheck aprovados; suíte completa com 74 arquivos/229 testes aprovada (incluindo compositor, validação de variáveis, bloqueio do Sandbox e roteamento inbound); build Next de produção aprovado. Permanecem avisos conhecidos de Recharts em jsdom e múltiplos lockfiles. Não houve smoke autenticado no navegador, envio real pela Twilio ou publicação na VPS, pois falta Auth Token e o sender próprio segue sem ativação comprovada. Nenhuma nova migration foi criada nesta rodada.
+
+## Atualização de 2026-11-01 — Cloudflare R2 e PDFs privados
+
+Implementado sobre as alterações locais anteriores, preservadas e ainda sem commit/deploy:
+
+- endpoint/bucket/prefixo R2 preenchidos em `.env`, `.env.local` e exemplos; faltam apenas as duas credenciais S3;
+- SDK S3 no servidor com verificação de prefixo/proprietário, PUT privado e GET assinado de 60 segundos;
+- geração real de PDF paginado, upload PDF/PNG/JPG, listagem persistida e download autorizado no perfil do paciente;
+- marca d’água PNG/JPG salva automaticamente em Configurações, validada/normalizada e aplicada aos próximos PDFs;
+- migration `20261101000100_private_document_storage`, passagem das variáveis R2 no Compose e cópia de `public` no runner Docker;
+- `storage:check` faz teste temporário de escrita/leitura/remoção sem imprimir segredos;
+- guia completo `docs/r2-storage-guide.md` e próximo brief `docs/next-spec-document-versions-and-signatures.md`, preparado com `specify-prompt-engineer`.
+
+Bloqueio externo: não foram fornecidos Access Key ID/Secret Access Key. `storage:check` confirma configuração incompleta; não houve gravação no R2. Preencher `.env.local` no desenvolvimento e `.env` na VPS, gerar token Object Read & Write restrito a `clients`, manter bucket privado e aplicar a migration antes de usar as páginas atualizadas. CORS de leitura e observações sobre o bucket compartilhado estão no guia. Nenhuma configuração do painel Cloudflare foi alterada nesta rodada.
+
+Validação: Prisma Client gerado e schema válido, Compose config aprovado, lint, typecheck e build de produção aprovados. Suíte completa aprovada com 69 arquivos/210 testes; o novo arquivo de marca d’água passou mais dois testes focados, junto dos cinco testes de UI documental repetidos após o ajuste de estado pendente. Avisos conhecidos do Recharts em jsdom e múltiplos lockfiles permanecem. Nenhuma migration foi aplicada em banco nesta rodada; smoke de upload/download no R2 e publicação na VPS dependem das credenciais.
+
+Limites: assinatura e recibos ainda indisponíveis; PDFs salvos não reabrem o texto-fonte; lista limitada a 100; imagens antigas de marca d’água são retidas até haver política de limpeza. O banco contém metadados, enquanto os bytes ficam no R2; backup e recuperação precisam contemplar ambos.
+
+## Atualização de 2026-10-21 — templates WhatsApp, PWA e documentos
+
+Implementado neste workspace, ainda não publicado:
+
+- migration `20261021000100_whatsapp_content_templates`, adicionando `templateKey`, `providerTemplateId` e `templateVariables` à outbox;
+- catálogo de sete modelos WhatsApp, formulário dirigido por variáveis, preview/contadores e envio Twilio por `ContentSid`/`ContentVariables`;
+- opção livre via link `wa.me`, intencionalmente manual e sem status falso no inbox;
+- manifest, ícones, aviso de instalação e service worker sem cache privado, preparado para uma futura camada Web Push;
+- minutas iniciais para os seis documentos disponíveis no perfil do paciente;
+- exemplos de ambiente e runbook VPS atualizados com os sete Content SIDs.
+
+Validação local aprovada: Prisma Client gerado, schema válido, lint, typecheck, build de produção com 31 rotas e 64 arquivos/195 testes em execução sequencial. A suíte paralela teve somente o timeout flutuante já conhecido do teste financeiro; ele passou isolado em aproximadamente um segundo e também na suíte sequencial. Avisos remanescentes são os já conhecidos do Recharts em jsdom e de múltiplos lockfiles.
+
+Configuração pendente: cadastrar/aprovar os modelos de `docs/whatsapp-template-catalog.md`, preencher as variáveis `TWILIO_TEMPLATE_*`, aplicar a migration e recriar `web`/`worker`. Sem o SID específico, o servidor recusa programar aquele modelo em vez de cair para texto livre.
+
+Próximo passo recomendado: publicar e executar smoke de modelo aprovado, inbound e instalação PWA; depois especificar subscriptions VAPID e atualização em tempo real conforme `docs/next-spec-pwa-push-and-whatsapp-inbox.md`. O sender próprio por profissional permanece um eixo separado.
+
 ## Atualização de 2026-09-23 — BullMQ/Redis, inbox e notificações
 
 Implementado neste workspace, ainda não publicado:

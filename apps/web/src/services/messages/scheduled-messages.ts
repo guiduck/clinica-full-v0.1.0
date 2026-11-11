@@ -5,6 +5,7 @@ import { sendTransactionalEmail } from "@/services/email/email-sender";
 import { getWhatsAppConfig } from "@/services/notifications/whatsapp-config";
 import { TwilioWhatsAppSender } from "@/services/notifications/whatsapp-sender";
 import { enqueueScheduledMessage } from "./message-queue";
+import { toWhatsAppAddress } from "@/utils/whatsapp/addresses";
 
 type MessageDatabase = Prisma.TransactionClient | typeof prisma;
 
@@ -19,6 +20,9 @@ export type CreateScheduledMessageInput = Readonly<{
   subject?: string | null;
   bodyText: string;
   bodyHtml?: string | null;
+  templateKey?: string | null;
+  providerTemplateId?: string | null;
+  templateVariables?: Prisma.InputJsonValue;
   scheduledFor: Date;
   provider: string;
   dedupeKey: string;
@@ -75,7 +79,11 @@ export async function processScheduledMessage(scheduledMessageId: string) {
     assertMessageCanBeSent(message);
     const delivery =
       message.channel === "whatsapp"
-        ? await sendWhatsApp(message.recipientAddress, message.bodyText)
+        ? await sendWhatsApp({
+            to: message.recipientAddress,
+            contentSid: message.providerTemplateId,
+            contentVariables: message.templateVariables,
+          })
         : await sendEmail({
             to: message.recipientAddress,
             subject: message.subject ?? "Mensagem do consultório",
@@ -106,7 +114,7 @@ export async function processScheduledMessage(scheduledMessageId: string) {
           direction: "outbound",
           status: "sent",
           fromAddress: delivery.fromAddress,
-          toAddress: message.recipientAddress,
+          toAddress: message.channel === "whatsapp" ? toWhatsAppAddress(message.recipientAddress) : message.recipientAddress,
           body: message.bodyText,
           providerMessageId: delivery.providerMessageId,
           occurredAt: now,
@@ -196,10 +204,21 @@ function assertMessageCanBeSent(message: {
   }
 }
 
-async function sendWhatsApp(to: string, body: string) {
+async function sendWhatsApp(input: {
+  to: string;
+  contentSid: string | null;
+  contentVariables: Prisma.JsonValue | null;
+}) {
   const config = getWhatsAppConfig();
   if (!config) throw new Error("WhatsApp não configurado.");
-  const result = await new TwilioWhatsAppSender().sendMessage({ to, body });
+  if (!input.contentSid || !input.contentVariables) {
+    throw new Error("A mensagem agendada não possui um modelo aprovado configurado.");
+  }
+  const result = await new TwilioWhatsAppSender().sendTemplateMessage({
+    to: input.to,
+    contentSid: input.contentSid,
+    contentVariables: input.contentVariables as Record<string, string>,
+  });
   if (!result.ok) throw new Error(result.failureReason);
   return {
     providerMessageId: result.providerMessageId,

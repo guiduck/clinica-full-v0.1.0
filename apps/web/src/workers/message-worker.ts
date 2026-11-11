@@ -1,4 +1,7 @@
 import { Worker } from "bullmq/dist/esm/classes/worker";
+import { loadEnvConfig } from "@next/env";
+import { ASSISTANT_QUEUE, closeAssistantQueue, recoverAssistantJobs } from "@/services/assistant/assistant-queue";
+import { maintainAssistantJobs, processAssistantJob } from "@/services/assistant/assistant-processor";
 import {
   closeMessageQueue,
   createRedisConnection,
@@ -9,6 +12,7 @@ import {
   recoverQueuedMessages,
 } from "@/services/messages/scheduled-messages";
 
+loadEnvConfig(process.cwd());
 const connection = createRedisConnection();
 
 if (!connection) {
@@ -28,6 +32,13 @@ const worker = new Worker(
   },
 );
 
+const assistantWorker = new Worker(ASSISTANT_QUEUE, async (job) => {
+  const id = String(job.data.id ?? "");
+  if (!id) throw new Error("Job sem id.");
+  return processAssistantJob(id);
+}, { connection, concurrency: 1, lockDuration: 180_000 });
+assistantWorker.on("failed", (job) => console.error("[assistant-worker] job falhou", job?.id));
+
 worker.on("completed", (job) => {
   console.info("[message-worker] job concluído", job.id);
 });
@@ -35,15 +46,20 @@ worker.on("failed", (job, error) => {
   console.error("[message-worker] job falhou", job?.id, error.message);
 });
 
+let recovering = false;
 async function recover() {
+  if (recovering) return;
+  recovering = true;
   try {
     const count = await recoverQueuedMessages();
     if (count > 0) {
       console.info("[message-worker] mensagens recuperadas", count);
     }
+    await maintainAssistantJobs();
+    await recoverAssistantJobs();
   } catch (error) {
     console.error("[message-worker] falha na recuperação", error);
-  }
+  } finally { recovering = false; }
 }
 
 void recover();
@@ -53,8 +69,10 @@ async function shutdown(signal: string) {
   console.info(`[message-worker] encerrando por ${signal}`);
   clearInterval(recoveryTimer);
   await worker.close();
+  await assistantWorker.close();
   await connection!.quit();
   await closeMessageQueue();
+  await closeAssistantQueue();
   process.exit(0);
 }
 

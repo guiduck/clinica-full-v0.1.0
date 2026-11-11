@@ -1,4 +1,12 @@
 export type MessageChannelView = "email" | "whatsapp";
+export type MessageAppointmentOption = Readonly<{
+  id: string;
+  date: string;
+  time: string;
+  type: string;
+  label: string;
+  status?: string;
+}>;
 export type ScheduledMessageStatusView =
   | "queued"
   | "processing"
@@ -24,6 +32,7 @@ export type ScheduledMessageView = Readonly<{
   status: ScheduledMessageStatusView;
   subject: string | null;
   body: string;
+  templateKey: string | null;
   scheduledFor: string;
   lastError: string | null;
 }>;

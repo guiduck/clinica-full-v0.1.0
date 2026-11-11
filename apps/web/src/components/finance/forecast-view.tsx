@@ -178,7 +178,7 @@ export function ForecastView({
                     <span
                       className={cn(
                         "text-sm font-bold",
-                        s.balance >= 0 ? "text-primary" : "text-destructive",
+                        s.balance >= 0 ? "text-income" : "text-expense",
                       )}
                     >
                       {money(s.balance)}
@@ -188,13 +188,13 @@ export function ForecastView({
                     <MonthMetric
                       label="Receitas"
                       value={s.receitaTotal}
-                      tone="text-success"
+                      tone="text-income"
                       onClick={() => openMonth(index, "receitas")}
                     />
                     <MonthMetric
                       label="Despesas"
                       value={s.despesaTotal}
-                      tone="text-warning"
+                      tone="text-expense"
                       onClick={() => openMonth(index, "despesas")}
                     />
                   </div>
@@ -271,7 +271,7 @@ export function ForecastView({
           sub="Previsto"
           subValue={selectedSummary.predicted}
           icon={Wallet}
-          tone="text-primary"
+          tone={selectedSummary.balance < 0 ? "text-expense" : "text-income"}
         />
         <Summary
           label="Receitas do período"
@@ -279,7 +279,7 @@ export function ForecastView({
           sub="Previsto"
           subValue={selectedSummary.receitaTotal}
           icon={TrendingUp}
-          tone="text-success"
+          tone="text-income"
         />
         <Summary
           label="Despesas do período"
@@ -287,7 +287,7 @@ export function ForecastView({
           sub="Previsto"
           subValue={selectedSummary.despesaTotal}
           icon={TrendingDown}
-          tone="text-warning"
+          tone="text-expense"
         />
       </div>
       <Card className="space-y-4 p-4">
@@ -486,7 +486,7 @@ function EntryBlock({
             {entries.length} lançamento(s)
           </p>
         </div>
-        <strong>
+        <strong className="text-income">
           {money(entries.reduce((sum, entry) => sum + entry.valueCents, 0))}
         </strong>
       </div>
@@ -513,7 +513,7 @@ function EntryBlock({
                     {entry.patientName} · {entry.category}
                   </p>
                 </div>
-                <p className="font-bold text-success">
+                <p className="font-bold text-income">
                   {money(entry.valueCents)}
                 </p>
               </div>

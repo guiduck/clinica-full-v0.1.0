@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { normalizePhone } from "@/services/patients/normalization";
+import { toWhatsAppAddress, whatsAppPhoneCandidates } from "@/utils/whatsapp/addresses";
+import { routeAssistantInbound } from "@/services/assistant/assistant-binding";
 
 export function validateTwilioSignature(input: {
   authToken: string;
@@ -29,6 +30,7 @@ export async function handleTwilioWhatsAppWebhook(params: URLSearchParams) {
   if (providerMessageId && messageStatus) {
     await updateDeliveryStatus(providerMessageId, messageStatus);
   }
+  if (await routeAssistantInbound(params)) return;
 
   const body = params.get("Body")?.trim();
   const from = params.get("From");
@@ -46,7 +48,7 @@ export async function handleTwilioWhatsAppWebhook(params: URLSearchParams) {
       channel: "whatsapp",
       direction: "outbound",
       fromAddress: to,
-      toAddress: from,
+      toAddress: { in: [toWhatsAppAddress(from), ...whatsAppPhoneCandidates(from)] },
     },
     orderBy: { occurredAt: "desc" },
     select: { userId: true, patientId: true },
@@ -54,10 +56,10 @@ export async function handleTwilioWhatsAppWebhook(params: URLSearchParams) {
 
   let owner = latestOutbound;
   if (!owner) {
-    const normalizedPhone = normalizePhone(from);
+    const normalizedPhones = whatsAppPhoneCandidates(from);
     const candidates = await prisma.patient.findMany({
       where: {
-        normalizedPhone,
+        normalizedPhone: { in: normalizedPhones },
         status: "ativo",
         whatsappConsent: true,
       },
@@ -74,8 +76,6 @@ export async function handleTwilioWhatsAppWebhook(params: URLSearchParams) {
   if (!owner) {
     console.warn("[twilio-webhook] resposta sem destinatário inequívoco", {
       providerMessageId,
-      from,
-      to,
     });
     return;
   }

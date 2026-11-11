@@ -1,4 +1,5 @@
-import { getWhatsAppConfig } from "./whatsapp-config";
+import { getWhatsAppConfig, isWhatsAppSandbox } from "./whatsapp-config";
+import { toWhatsAppAddress } from "@/utils/whatsapp/addresses";
 
 export type WhatsAppSendResult =
   | {
@@ -8,6 +9,7 @@ export type WhatsAppSendResult =
   | {
       ok: false;
       failureReason: string;
+      uncertain?: boolean;
     };
 
 export type WhatsAppSender = {
@@ -18,6 +20,11 @@ export type WhatsAppSender = {
   sendAppointmentConfirmationMessage(input: {
     to: string;
     body: string;
+  }): Promise<WhatsAppSendResult>;
+  sendTemplateMessage?(input: {
+    to: string;
+    contentSid: string;
+    contentVariables: Readonly<Record<string, string>>;
   }): Promise<WhatsAppSendResult>;
 };
 
@@ -33,6 +40,27 @@ export class TwilioWhatsAppSender implements WhatsAppSender {
     to: string;
     body: string;
   }): Promise<WhatsAppSendResult> {
+    return this.sendRequest(input.to, { Body: input.body });
+  }
+
+  async sendTemplateMessage(input: {
+    to: string;
+    contentSid: string;
+    contentVariables: Readonly<Record<string, string>>;
+  }): Promise<WhatsAppSendResult> {
+    if (isWhatsAppSandbox()) {
+      return { ok: false, failureReason: "O Sandbox da Twilio não aceita os modelos personalizados da Clínica Full." };
+    }
+    return this.sendRequest(input.to, {
+      ContentSid: input.contentSid,
+      ContentVariables: JSON.stringify(input.contentVariables),
+    });
+  }
+
+  private async sendRequest(
+    to: string,
+    content: Readonly<Record<string, string>>,
+  ): Promise<WhatsAppSendResult> {
     const config = getWhatsAppConfig();
 
     if (!config) {
@@ -46,14 +74,15 @@ export class TwilioWhatsAppSender implements WhatsAppSender {
       `https://api.twilio.com/2010-04-01/Accounts/${config.accountSid}/Messages.json`,
       {
         method: "POST",
+        signal: AbortSignal.timeout(20_000),
         headers: {
           Authorization: `Basic ${Buffer.from(`${config.accountSid}:${config.authToken}`).toString("base64")}`,
           "Content-Type": "application/x-www-form-urlencoded"
         },
         body: new URLSearchParams({
           From: config.from,
-          To: input.to.startsWith("whatsapp:") ? input.to : `whatsapp:+${input.to}`,
-          Body: input.body,
+          To: toWhatsAppAddress(to),
+          ...content,
           ...(config.statusCallbackUrl
             ? { StatusCallback: config.statusCallbackUrl }
             : {}),
@@ -69,10 +98,11 @@ export class TwilioWhatsAppSender implements WhatsAppSender {
     }
 
     const data = (await response.json()) as { sid?: string };
+    if (!data.sid) return { ok: false, uncertain: true, failureReason: "O provedor aceitou a requisição sem retornar um identificador. Verifique a entrega antes de reenviar." };
 
     return {
       ok: true,
-      providerMessageId: data.sid ?? "twilio-message"
+      providerMessageId: data.sid
     };
   }
 }

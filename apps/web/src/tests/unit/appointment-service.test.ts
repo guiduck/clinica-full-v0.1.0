@@ -10,6 +10,8 @@ const prismaMock = vi.hoisted(() => ({
 }));
 const financialReadyMock = vi.hoisted(() => vi.fn());
 const whatsappConfigMock = vi.hoisted(() => vi.fn());
+const sandboxMock = vi.hoisted(() => vi.fn());
+const whatsappTemplateIdMock = vi.hoisted(() => vi.fn());
 const overlapMock = vi.hoisted(() => vi.fn());
 const createScheduledMessageMock = vi.hoisted(() => vi.fn());
 const enqueueCommittedMessagesMock = vi.hoisted(() => vi.fn());
@@ -30,6 +32,11 @@ vi.mock(
 
 vi.mock("@/services/notifications/whatsapp-config", () => ({
   getWhatsAppConfig: whatsappConfigMock,
+  isWhatsAppSandbox: sandboxMock,
+}));
+
+vi.mock("@/services/notifications/whatsapp-template-config", () => ({
+  getWhatsAppTemplateId: whatsappTemplateIdMock,
 }));
 
 vi.mock("@/services/messages/scheduled-messages", () => ({
@@ -52,6 +59,7 @@ vi.mock("@/services/integrations/google-calendar", () => ({
 describe("appointment service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sandboxMock.mockReturnValue(false);
     prismaMock.patient.findFirst.mockResolvedValue({
       id: "patient-1",
       name: "Ana",
@@ -70,6 +78,7 @@ describe("appointment service", () => {
       authToken: "secret",
       from: "whatsapp:+14155238886",
     });
+    whatsappTemplateIdMock.mockImplementation((key: string) => `HX-${key}`);
     overlapMock.mockResolvedValue(false);
     createScheduledMessageMock.mockImplementation(async (_tx, input) => ({ id: input.dedupeKey, scheduledFor: input.scheduledFor }));
     enqueueCommittedMessagesMock.mockResolvedValue(1);
@@ -115,6 +124,16 @@ describe("appointment service", () => {
       expect.objectContaining({ purpose: "appointment_confirmation", appointmentId: "appointment-1" }),
     );
     expect(enqueueCommittedMessagesMock).toHaveBeenCalledOnce();
+  });
+
+  it("creates the appointment without queuing custom templates for the Sandbox", async () => {
+    sandboxMock.mockReturnValue(true);
+    const appointment = await createAppointmentWithConfirmation("user-1", {
+      patientId: "patient-1", startsAt: "2026-06-10T12:00:00.000Z", endsAt: "2026-06-10T13:00:00.000Z",
+    }, { now: new Date("2026-06-01T12:00:00.000Z") });
+    expect(appointment.notificationScheduled).toBe(false);
+    expect(createScheduledMessageMock).not.toHaveBeenCalled();
+    expect(notificationCreateMock).not.toHaveBeenCalled();
   });
 
   it("creates every weekly occurrence and its finance entry atomically", async () => {

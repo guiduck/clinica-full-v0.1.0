@@ -3,7 +3,6 @@
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  Image as ImageIcon,
   MessageSquare,
   Package,
   Plus,
@@ -11,7 +10,6 @@ import {
   Send,
   ShieldCheck,
   Smartphone,
-  Upload,
 } from "lucide-react";
 import { CapabilityNotice } from "@/components/feedback/capability-notice";
 import {
@@ -44,7 +42,6 @@ import {
   messageTemplateSchema,
   settingsAccountSchema,
   settingsContactSchema,
-  settingsImageSchema,
   settingsPlanSchema,
 } from "@/utils/validators/settings";
 import { useOnboardingTourStore } from "@/components/onboardingTour";
@@ -55,6 +52,9 @@ import {
 import { useOnboardingTourActions } from "@/hooks/onboarding/use-onboarding-tour-actions";
 import { GoogleCalendarCard } from "@/components/settings/google-calendar-card";
 import { saveProfessionalProfileAction } from "@/actions/settings";
+import { WatermarkSettings } from "@/components/watermarkSettings";
+import type { WatermarkView } from "@/types/documents";
+import { WhatsAppAssistantSettings, type AssistantSettingsView } from "@/components/whatsappAssistantSettings";
 
 type Tab = "conta" | "contato" | "planos" | "mensagens" | "seguranca";
 type FormState = {
@@ -103,12 +103,18 @@ export function SettingsPage({
   professional = { cpf: null, specialty: null, council: null },
   googleCalendar = { connected: false, email: null, updatedAt: null },
   googleCalendarCallbackUri = "",
+  watermark = null,
+  storageReady = false,
+  assistant,
 }: {
   userName: string;
   userEmail: string;
   professional?: { cpf: string | null; specialty: string | null; council: string | null };
   googleCalendar?: { connected: boolean; email: string | null; updatedAt: string | null };
   googleCalendarCallbackUri?: string;
+  watermark?: WatermarkView;
+  storageReady?: boolean;
+  assistant?: AssistantSettingsView;
 }) {
   const params = useSearchParams();
   const router = useRouter();
@@ -126,7 +132,6 @@ export function SettingsPage({
   const [error, setError] = React.useState("");
   const [success, setSuccess] = React.useState("");
   const [savingAccount, startSavingAccount] = React.useTransition();
-  const upload = React.useRef<HTMLInputElement>(null);
   const [form, setForm] = React.useState<FormState>({
     name: userName,
     email: userEmail,
@@ -362,50 +367,8 @@ export function SettingsPage({
               </AccordionItem>
             </Accordion>
           </Card>
-          <Card className="space-y-4 p-6">
-            <div className="flex gap-4">
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-primary">
-                <ImageIcon className="size-5" />
-              </span>
-              <div>
-                <h2 className="font-semibold">Marca d&apos;água</h2>
-                <p className="text-sm text-muted-foreground">
-                  Aplicada ao cabeçalho de recibos e documentos gerados. PNG com
-                  fundo transparente funciona melhor.
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="grid h-24 w-40 place-items-center rounded-md border bg-muted/30 text-xs text-muted-foreground">
-                Sem marca d&apos;água
-              </div>
-              <input
-                ref={upload}
-                hidden
-                type="file"
-                accept="image/*"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (!file) return;
-                  const result = settingsImageSchema.safeParse({
-                    size: file.size,
-                    type: file.type,
-                  });
-                  if (!result.success) {
-                    setError(
-                      "Escolha uma imagem PNG ou JPG com no máximo 2 MB.",
-                    );
-                    event.target.value = "";
-                    return;
-                  }
-                  setError("");
-                  setBlocked(true);
-                }}
-              />
-              <Button variant="outline" onClick={() => upload.current?.click()}>
-                <Upload className="size-4" /> Enviar imagem
-              </Button>
-            </div>
+          <WatermarkSettings initialWatermark={watermark} storageReady={storageReady} />
+          <Card className="p-6">
             <Button
               id="tour-settings-save"
               className="w-fit"
@@ -418,7 +381,8 @@ export function SettingsPage({
         <TabsContent value="planos" className="mt-6">
           <PlansManager onBlocked={() => setBlocked(true)} />
         </TabsContent>
-        <TabsContent value="mensagens" className="mt-6">
+        <TabsContent value="mensagens" className="mt-6 space-y-4">
+          {assistant && <WhatsAppAssistantSettings state={assistant} />}
           <MessagesManager />
         </TabsContent>
         <TabsContent value="seguranca" className="mt-6">

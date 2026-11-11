@@ -76,8 +76,9 @@ export async function createAppointmentFinanceEntry(
 export async function createManualFinanceEntry(
   userId: string,
   input: ParsedFinanceEntryCreateInput,
+  transaction?: Prisma.TransactionClient,
 ) {
-  return prisma.$transaction(async (tx) => {
+  const execute = async (tx: Prisma.TransactionClient) => {
     if (input.patientId) {
       const patient = await tx.patient.findFirst({
         where: { id: input.patientId, userId },
@@ -116,7 +117,8 @@ export async function createManualFinanceEntry(
       entries.push(entry);
     }
     return { entry: entries[0], entries, createdCount: entries.length };
-  });
+  };
+  return transaction ? execute(transaction) : prisma.$transaction(execute);
 }
 
 function addUtcCalendarMonths(value: Date, amount: number) {

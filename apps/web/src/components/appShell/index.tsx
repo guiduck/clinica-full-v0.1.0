@@ -15,6 +15,7 @@ function AppShellComponent({
   shell,
   appointmentPatients = [],
   whatsappConfigured = false,
+  whatsappTemplateSchedulingAvailable = true,
   initialStep,
   initiallyOpen,
 }: AppShellProps) {
@@ -23,6 +24,8 @@ function AppShellComponent({
       patients={appointmentPatients.map(({ id, name }) => ({ id, name }))}
     >
       <MessageComposerProvider
+        professionalName={userName}
+        templateSchedulingAvailable={whatsappTemplateSchedulingAvailable}
         patients={appointmentPatients.map((patient) => ({
           id: patient.id,
           name: patient.name,

@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { siteConfig } from "@/lib/seo/metadata";
 import { Toaster } from "@/components/ui/sonner";
+import { PwaInstallPrompt } from "@/components/pwaInstallPrompt";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -19,7 +20,17 @@ export const metadata: Metadata = {
   description: siteConfig.description,
   applicationName: siteConfig.name,
   authors: [{ name: siteConfig.name }],
-  creator: siteConfig.name
+  creator: siteConfig.name,
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icons/icon-192.svg",
+    apple: "/icons/icon-192.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: siteConfig.name,
+  },
 };
 
 export const viewport: Viewport = {
@@ -37,6 +48,7 @@ export default function RootLayout({
     <html lang="pt-BR" className={inter.variable}>
       <body>
         {children}
+        <PwaInstallPrompt />
         <Toaster />
       </body>
     </html>

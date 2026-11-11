@@ -3,7 +3,7 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.985 0.005 230);
+  --background: oklch(0.982 0.005 170);
   --surface: oklch(1 0 0);
   --subtle: oklch(0.965 0.012 220);
   --foreground: oklch(0.24 0.04 250);
@@ -11,7 +11,7 @@
   --card-foreground: oklch(0.24 0.04 250);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.24 0.04 250);
-  --muted: oklch(0.965 0.012 220);
+  --muted: oklch(0.96 0.008 175);
   --muted-foreground: oklch(0.5 0.02 240);
   --text-muted: oklch(0.62 0.018 240);
   --primary: oklch(0.52 0.09 180);
@@ -28,12 +28,16 @@
   --border: oklch(0.92 0.012 220);
   --input: oklch(0.92 0.012 220);
   --ring: oklch(0.52 0.09 180);
-  --success: oklch(0.65 0.17 145);
+  --success: oklch(0.46 0.115 155);
   --success-foreground: oklch(0.99 0 0);
-  --warning: oklch(0.7 0.15 60);
+  --warning: oklch(0.48 0.115 65);
   --warning-foreground: oklch(0.99 0 0);
   --info: oklch(0.58 0.2 260);
   --info-foreground: oklch(0.99 0 0);
+  --income: oklch(0.46 0.115 155);
+  --expense: oklch(0.5 0.17 28);
+  --interaction-hover: oklch(0.958 0.009 175);
+  --interaction-pressed: oklch(0.93 0.016 175);
   --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.24 0.04 250);
   --sidebar-accent: oklch(0.94 0.04 180);
@@ -49,6 +53,11 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-interaction-hover: var(--interaction-hover);
+  --color-interaction-pressed: var(--interaction-pressed);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -92,6 +101,11 @@
 
 html {
   scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
 body {

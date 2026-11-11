@@ -28,6 +28,7 @@ export type AppShellProps = Readonly<{
     whatsappConsent: boolean;
   }>;
   whatsappConfigured: boolean;
+  whatsappTemplateSchedulingAvailable?: boolean;
   initialStep: number;
   initiallyOpen: boolean;
 }>;

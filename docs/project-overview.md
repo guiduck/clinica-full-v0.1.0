@@ -1,5 +1,43 @@
 # Overview do Projeto e Plano de MVP
 
+## Diagnóstico de produção Twilio — complemento de 2026-11-11
+
+Autenticação real com o novo token foi confirmada; o remetente próprio permanece OFFLINE e não tem os callbacks/método esperados para o app. A integração usa o endpoint da própria VPS para receber mensagens e delivery status, com a mesma rota e assinatura validada. Ambiente local ainda usa Sandbox; um callback no domínio da VPS não envia eventos ao computador local. Valores de produção já fornecidos estão reunidos em fragmento privado ignorado, e `docs/vps-final-env-setup.md` orienta mesclagem, backup, migrations/recriação e homologação sem trocar a chave clínica existente.
+
+## Configuração efetiva de arquivos — complemento de 2026-11-11
+
+O ambiente local agora usa R2 real, com credenciais fornecidas pelo operador e teste de escrita/leitura/remoção temporária aprovado. O operador escolheu reutilizar essas credenciais no ambiente de produção. Valores R2/OpenAI foram sincronizados entre `.env` e `.env.local`, corrigindo a precedência de entradas vazias; não houve alteração da chave de criptografia nem deploy. A chave OpenAI está configurada, sem comprovação de inferência real nesta etapa. Twilio e identificação jurídica ainda precisam dos itens descritos no guia de release.
+
+## Documentos e assistente administrativo — 2026-11-11
+
+O backend documental mantém PDFs imutáveis no armazenamento privado e fonte cifrada no PostgreSQL, com hashes, famílias de versões, arquivamento e eventos. Reabrir/editar cria revisões sem alterar o histórico. Recibos derivam de receitas efetivadas e aparecem no Financeiro; não substituem Receita Saúde/nota fiscal. Arquivos externos são preservados sem reescrita.
+
+A assinatura do paciente adulto usa link aleatório, OTP no e-mail cadastrado, sessão HttpOnly curta e consentimento específico da versão. O servidor verifica os bytes originais e grava outro PDF com desenho e evidências de autenticação/integridade, sem modificar o original. É assinatura eletrônica simples, sem ICP-Brasil ou autoria profissional de laudos. Termos/privacidade descrevem o fluxo, Google/Limited Use e IA; identidade do operador vem de env. Aceites gerais e ativação do assistente são separados/versionados.
+
+Por solicitação explícita, o profissional pode comprovar controle de um WhatsApp único e usar menu de cadastro de paciente, receita e despesa por texto/áudio. Twilio recebe webhook assinado; `AssistantJob` cifrado no PostgreSQL é a fonte durável; Redis/BullMQ leva IDs ao worker. FFmpeg normaliza áudio em memória; OpenAI apenas transcreve/retorna campos. Zod e a máquina de estados exigem confirmação textual exata do resumo vigente. Saída do modelo, áudio ou aceite genérico nunca autorizam mutação. Webhooks repetidos não duplicam cadastros/lançamentos e envios ambíguos não são repetidos automaticamente.
+
+Produção continua em VPS com web/worker/postgres/redis/migrate e R2; o worker inclui FFmpeg e recebe a chave sensível. Desenvolvimento permite armazenamento privado em disco e banco em porta própria. Tokens visuais separam receita, despesa, status e interação. `docs/release-documents-whatsapp.md` documenta arquitetura, pesquisa, configuração e limites. Gates locais passaram; credenciais/homologação dos provedores e deploy continuam pendentes.
+
+## Composição por variáveis e envio manual — 2026-11-06
+
+O catálogo de WhatsApp acompanha os textos cadastrados pelo operador na Twilio. O envio automático aceita apenas o template e seus valores; nomes podem ser sobrescritos sem mudar cadastros. Consultas são lidas somente quando o compositor precisa delas, em consulta autenticada de até 20 itens, para preencher data/hora/tipo. O servidor recompõe o corpo e as variáveis numeradas a partir da definição fixa.
+
+Todos os modelos também podem abrir o WhatsApp por link, e sua prévia pode iniciar uma mensagem totalmente livre. O envio manual usa a conta conectada no dispositivo e não gera estado falso de entrega no inbox. A disponibilidade da automação exclui o Sandbox: os modelos personalizados exigem remetente próprio ativo e aprovação Meta. O worker também rejeita esses modelos no Sandbox, sem fallback de texto livre.
+
+## Armazenamento privado R2 e documentos — 2026-11-01
+
+Arquivos reais passam a usar o bucket privado `clients`, prefixo `clinica-full`, pela API S3 compatível do Cloudflare R2. O servidor constrói chaves com identificadores e UUIDs, valida usuário/paciente e processa uploads antes de gravar. PostgreSQL guarda metadados em `PatientDocument` e a imagem atual em `UserWatermark`; downloads requerem sessão válida e recebem um GET assinado de 60 segundos.
+
+Os seis modelos de documento podem ser transformados em PDFs paginados com marca d’água no cabeçalho e salvos no R2. Uploads aceitam PDF, PNG e JPG; imagens são normalizadas e metadados removidos. A marca d’água das configurações é persistida imediatamente e entra nos próximos PDFs. Cada PDF é imutável; assinatura, reedição/versionamento, recibos e políticas de retenção são o próximo slice. O ADR `docs/decisions/0004-r2-private-documents.md` registra essas fronteiras.
+
+## Modelos aprovados, envio manual e superfície PWA — 2026-10-21
+
+WhatsApp programado agora é uma operação baseada em catálogo: sete modelos versionados definem campos editáveis, ordem das variáveis, categoria sugerida e variável de ambiente do Content SID. O servidor recompõe o texto para auditoria, normaliza variáveis, valida o limite final e o worker envia o SID/JSON da Twilio sem `Body`. Mensagem totalmente customizada permanece possível, mas abre `wa.me` para confirmação humana e não produz estado falso na fila ou inbox.
+
+O app é instalável como PWA por manifest e aviso contextual. O service worker possui ciclo de instalação e manipuladores de Push/clique, porém deliberadamente não faz cache de conteúdo autenticado ou clínico. Persistência de subscriptions, VAPID e entrega Web Push server-side são uma feature posterior.
+
+Documentos de paciente continuam sem backend seguro de arquivos, PDF ou assinatura, mas os seis atalhos já iniciam conteúdo útil e editável em vez de placeholder: comparecimento, laudo, encaminhamento, orientações, solicitação de exame e contrato. Cada minuta pede revisão profissional e minimização de dados.
+
 ## Mensageria durável, inbox e operação assíncrona — 2026-09-23
 
 A aplicação usa PostgreSQL como registro durável e BullMQ/Redis como transporte de jobs agendados. O worker roda fora do processo web, recupera mensagens persistidas após reinícios, aplica retries e registra enviados/respostas em uma inbox. Boas-vindas, confirmações, lembretes e mensagens manuais podem usar E-mail ou WhatsApp conforme contato e consentimento.

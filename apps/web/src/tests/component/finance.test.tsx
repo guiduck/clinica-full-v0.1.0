@@ -68,9 +68,9 @@ describe("FinanceDashboard", () => {
     render(<FinanceDashboard entries={[]} patients={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Emitir recibo" }));
     expect(
-      screen.getByText("Nenhuma receita efetivada está disponível."),
+      screen.getByText("Nenhuma receita efetivada vinculada a paciente está disponível."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Gerar PDF" })).toBeDisabled();
   });
 
   it("applies visible filters to forecast cards and entry lists", () => {
