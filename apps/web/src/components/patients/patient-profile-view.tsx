@@ -78,7 +78,7 @@ export function PatientProfileView({ patient, clinicalRecord = { anamnesis: {}, 
     });
   };
   return (
-    <main className="app-page space-y-6">
+    <div className="app-page space-y-6">
       <Link href="/pacientes" onClick={(event) => { if (hasUnsavedDraft) { event.preventDefault(); discard.requestDiscard(() => router.push("/pacientes")); } }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />Pacientes</Link>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4"><Avatar className="size-14"><AvatarFallback className="bg-brand-soft text-lg font-semibold text-primary">{initials(patient.name)}</AvatarFallback></Avatar><div><div className="flex items-center gap-2"><h1 className="text-3xl font-bold">{patient.name}</h1><Badge tone={patient.status === "ativo" ? "success" : "muted"}>{formatStatusLabel(patient.status)}</Badge></div></div></div>
@@ -94,7 +94,7 @@ export function PatientProfileView({ patient, clinicalRecord = { anamnesis: {}, 
         <TabsContent value="documentos"><PatientDocumentsTab patientId={patient.id} patientName={patient.name} documents={documents} storageReady={storageReady} onDirtyChange={handleDirtyChange} /></TabsContent>
       </Tabs>
       <DiscardConfirmation open={discard.open} onCancel={discard.cancelDiscard} onConfirm={discard.confirmDiscard} />
-    </main>
+    </div>
   );
 }
 

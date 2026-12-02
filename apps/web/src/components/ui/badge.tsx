@@ -8,9 +8,9 @@ type BadgeProps = React.HTMLAttributes<HTMLSpanElement> & {
 export function Badge({ className, tone = "default", ...props }: BadgeProps) {
   const tones = {
     default: "bg-primary/10 text-primary",
-    success: "bg-green-100 text-green-800",
-    warning: "bg-amber-100 text-amber-800",
-    danger: "bg-red-100 text-red-800",
+    success: "bg-success-soft text-success",
+    warning: "bg-warning-soft text-warning",
+    danger: "bg-danger-soft text-destructive",
     muted: "bg-muted text-muted-foreground",
     neutral: "bg-muted text-muted-foreground"
   };

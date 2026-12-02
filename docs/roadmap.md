@@ -1,5 +1,25 @@
 # Roadmap
 
+## UX geral, onboarding e atualização segura — 2026-12-02
+
+Status: `implementado e validado localmente; publicação e piloto reais pendentes`.
+
+- Revisão por três agentes: modal/stepper de vínculo com verificação real e expiração; correções de datas/cores financeiras, cancelamentos, estados indisponíveis, contraste, labels/foco e navegação mobile. Auditoria: `docs/design-ux-review-2026-12-02.md`.
+- `.env` efetivo e causa do 500 confirmados pelo usuário na VPS; número ainda Sandbox na captura. Modelos/SIDs públicos orientados. Última leitura Twilio ainda sem callbacks salvos no sender.
+- Diagnóstico seguro e atualização com backup implementados em `deploy/`; comandos em `docs/vps-update-2026-12-02.md`. Nenhuma migration nova e nenhum deploy executado pelo agente.
+- Gate: 284 testes da suíte +4 novos focados (288), lint/typecheck/build Linux e conversão PNG; Playwright desktop/mobile, pairing por HTTP real local e webhook assinado/deduplicado. Horários de jobs/inbox/dashboard reutilizam fuso brasileiro para evitar divergência servidor/navegador. Provedores externos não enviaram mensagens/áudios durante o teste.
+
+## Retomada da homologação — 2026-12-02
+
+Status: `código de novembro publicado; correção de empacotamento validada localmente, publicação e piloto pendentes`.
+
+- Evidências confirmam deploy de `5eb2274`, 12 migrations e OpenAI nos containers; checkpoints anteriores sobre código não publicado são históricos.
+- Consulta atual: sender próprio ONLINE e sete templates APPROVED; callbacks de entrada/status vazios, pendência prioritária. OpenAI autentica/acessa o modelo; transcrição real não comprovada.
+- Avançaram importação sob demanda do processador nativo de imagens, cartão de recuperação de falhas privadas, orientação de senha em conta Google, normalização do login, códigos seguros de rejeição Twilio e smoke HTTP autenticado local.
+- Reprodução Linux demonstrou libvips ausente no standalone apesar do addon Sharp presente. Incluída no tracing e adicionada conversão PNG obrigatória no runner durante o build. Confirmar páginas após publicação na VPS; log remoto continua útil. Roteiro de piloto: `docs/whatsapp-production-pilot.md`.
+- Gate: 253 testes/81 arquivos, lint/typecheck e build Docker aprovados; conversão PNG real no runner e quatro páginas autenticadas por HTTP 200 em Linux/PostgreSQL local. Nenhuma inferência/transcrição/envio externo ou deploy nesta rodada.
+- Próximo item: resolver causa remota e homologar provedores/assinatura/recuperação operacional conforme `docs/next-spec-production-homologation.md`. Healthcheck verde não encerra a homologação.
+
 ## Rebuild da versão anterior confirmado na VPS — 2026-11-11
 
 O rebuild executado pelo usuário terminou e o healthcheck público retornou HTTP 200 após o 502 inicial de startup. Os novos fluxos ainda não estão publicados: páginas jurídicas públicas permanecem provisórias e a rota de assinatura retorna 404. As alterações locais continuam sem commit/push. Próximo passo de entrega: publicar/disponibilizar o código novo e então atualizar a VPS conforme o guia, com backup e preservação dos secrets. A saúde HTTP não comprova a homologação Twilio/R2/IA ou do worker.

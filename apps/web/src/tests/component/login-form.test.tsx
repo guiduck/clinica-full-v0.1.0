@@ -45,5 +45,6 @@ describe("LoginForm", () => {
     render(<LoginForm />);
     expect(screen.getByRole("link", { name: "Continuar com Google" })).toHaveAttribute("href", "/api/auth/google/start");
     expect(loginMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Definir senha do aplicativo" })).toHaveAttribute("href", "/recuperar-senha");
   });
 });

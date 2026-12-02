@@ -73,13 +73,13 @@ describe("SettingsPage", () => {
 
   it("does not fake security preference toggles", () => {
     renderSettings("tab=seguranca");
-    const whatsappSwitch = screen.getByRole("switch", { name: /WhatsApp/ });
-    fireEvent.click(whatsappSwitch);
+    expect(screen.queryByRole("switch", { name: /WhatsApp/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Preferências gerais em preparação")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sobre as preferências gerais" }));
     expect(
       screen.getByRole("dialog", {
         name: "Preferências de comunicação em preparação",
       }),
     ).toBeInTheDocument();
-    expect(whatsappSwitch).toBeChecked();
   });
 });

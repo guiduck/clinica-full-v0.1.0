@@ -1,5 +1,4 @@
 import { randomBytes, randomInt } from "node:crypto";
-import sharp from "sharp";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/errors/domain-errors";
 import { decryptSensitiveValue, encryptSensitiveValue } from "@/lib/security/encryption";
@@ -104,6 +103,7 @@ export async function signDocument(token: string, secret: string | undefined, ra
   const signatureBytes = Buffer.from(input.signature.split(",")[1], "base64");
   let signature: Buffer;
   try {
+    const { default: sharp } = await import("sharp");
     const image = sharp(signatureBytes, { limitInputPixels: 1_000_000 });
     const metadata = await image.metadata();
     if (metadata.format !== "png" || !metadata.width || !metadata.height || metadata.width < 100 || metadata.height < 30) throw new Error("Invalid signature");

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FinanceDashboard } from "@/components/finance/finance-dashboard";
 import { ForecastView } from "@/components/finance/forecast-view";
 import type { FinanceEntryView } from "@/types/finance";
@@ -36,6 +36,22 @@ const effective: FinanceEntryView = {
 };
 
 describe("FinanceDashboard", () => {
+  beforeEach(() => { vi.clearAllMocks(); navigationState.query = ""; });
+
+  it.each(["cashflow", "forecast"])("keeps typed dates until complete in %s and commits an ISO URL filter", (view) => {
+    navigationState.query = view === "cashflow" ? "period=custom" : "month=2026-12";
+    if (view === "cashflow") render(<FinanceDashboard entries={[]} patients={[]} />);
+    else render(<ForecastView entries={[]} patients={[]} />);
+    const input = screen.getByRole("textbox", { name: "De" }) as HTMLInputElement;
+    for (const digit of "0201202") fireEvent.change(input, { target: { value: input.value + digit } });
+    expect(input).toHaveValue("02/01/202");
+    expect(replaceMock).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: input.value + "7" } });
+    expect(replaceMock).toHaveBeenCalledOnce();
+    const [url] = replaceMock.mock.calls[0];
+    expect(new URL(url, "https://example.com").searchParams.get("from")).toBe("2027-01-02");
+  });
+
   it("renders canonical records and persists a valid manual entry", async () => {
     createFinanceEntryMock.mockResolvedValue({ ok: true, message: "Lançamento salvo." });
     render(
@@ -99,5 +115,17 @@ describe("FinanceDashboard", () => {
     expect(screen.getAllByText(/R\$\s*150,00/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/R\$\s*200,00/)).not.toBeInTheDocument();
     expect(screen.queryByText("Sessão individual — Bruno")).not.toBeInTheDocument();
+  });
+
+  it("uses the expense tone for expense card values and totals in the forecast", () => {
+    const date = new Date(effective.date);
+    const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    navigationState.query = `month=${month}&tab=despesas`;
+    render(<ForecastView entries={[{ ...effective, type: "despesa", description: "Aluguel" }]} patients={[]} />);
+    const description = screen.getByText("Aluguel");
+    const entry = description.closest("div.rounded-lg");
+    expect(entry?.querySelector("p.font-bold")).toHaveClass("text-expense");
+    const heading = screen.getByRole("heading", { name: "Efetivadas" });
+    expect(heading.closest("div.flex")?.querySelector("strong")).toHaveClass("text-expense");
   });
 });

@@ -81,6 +81,26 @@ describe("whatsapp sender", () => {
     expect(options.body.get("To")).toBe("whatsapp:+5511999999999");
   });
 
+  it("includes only the provider error code without exposing its sensitive message", async () => {
+    vi.stubEnv("TWILIO_ACCOUNT_SID", "AC123");
+    vi.stubEnv("TWILIO_AUTH_TOKEN", "secret-token");
+    vi.stubEnv("TWILIO_WHATSAPP_FROM", "whatsapp:+15673812105");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: 63007, message: "private phone and token" }), { status: 400 })));
+    const result = await new TwilioWhatsAppSender().sendMessage({ to: "5511999999999", body: "Private text" });
+    expect(result).toMatchObject({ ok: false, failureReason: expect.stringContaining("63007") });
+    expect(JSON.stringify(result)).not.toContain("private phone");
+    expect(JSON.stringify(result)).not.toContain("secret-token");
+  });
+
+  it("does not display malformed provider codes", async () => {
+    vi.stubEnv("TWILIO_ACCOUNT_SID", "AC123");
+    vi.stubEnv("TWILIO_AUTH_TOKEN", "secret-token");
+    vi.stubEnv("TWILIO_WHATSAPP_FROM", "whatsapp:+15673812105");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: "private content" }), { status: 400 })));
+    const result = await new TwilioWhatsAppSender().sendMessage({ to: "5511999999999", body: "Private text" });
+    expect(result).toEqual({ ok: false, failureReason: "Falha operacional ao enviar WhatsApp." });
+  });
+
   it("rejects custom templates in the Sandbox before calling Twilio", async () => {
     vi.stubEnv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886");
     const fetchMock = vi.fn();

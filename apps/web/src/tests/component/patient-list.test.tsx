@@ -75,6 +75,8 @@ describe("PatientList", () => {
   it("filters by supported identifiers and status", () => {
     renderPatientList();
 
+    expect(screen.getByRole("searchbox", { name: "Buscar pacientes por nome, CPF, e-mail ou telefone" })).toBeInTheDocument();
+
     fireEvent.change(
       screen.getByPlaceholderText(
         "Buscar por nome, CPF, e-mail ou telefone...",

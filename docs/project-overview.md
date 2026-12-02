@@ -1,5 +1,21 @@
 # Overview do Projeto e Plano de MVP
 
+## Onboarding e operação — complemento de 2026-12-02
+
+O assistente possui modal guiado (entender, número/consentimento, enviar/verificar) com prova de posse única por profissional e confirmação consultada no servidor. Expiração é baseada no prazo retornado pelo backend; nenhuma navegação manual simula sucesso. Sandbox é bloqueado no ambiente de produção. Falhas de ações registram apenas referência/código seguro.
+
+A revisão geral centralizou tokens semânticos de alert/badge, melhorou contraste e estados inválidos, corrigiu digitação parcial de datas e despesas vermelhas na previsão, cancelamentos com confirmação/feedback, navegação mobile de cinco destinos e landmarks/foco. Rascunhos de templates e preferências globais ainda indisponíveis são explícitos. Relatório: `docs/design-ux-review-2026-12-02.md`.
+
+O ambiente da VPS foi confirmado como `apps/web/.env` no checkout `/srv/projects/clinica-full-v0.1.0`. O log remoto confirmou a falha libvips já corrigida no build local. Os scripts `deploy/check-vps.py` e `deploy/update-vps.sh` dão diagnóstico sem segredos e atualização com backup/validação, preservando configuração/chave/volumes. Guia operacional: `docs/vps-update-2026-12-02.md`. Não houve deploy nesta rodada.
+
+## Operação e diagnóstico — 2026-12-02
+
+O usuário comprovou a publicação de `5eb2274`, 12 migrations e OpenAI carregada em web/worker. Consulta atual: sender Twilio próprio ONLINE, sete templates APPROVED, mas endpoints de entrada/status vazios. O vínculo do terapeuta depende dessa configuração externa. Financeiro e paciente têm erro 500 remoto relatado, ainda dependente de log.
+
+O runner Linux reproduziu addon Sharp presente com libvips ausente (`ERR_DLOPEN_FAILED`). O tracing agora inclui as bibliotecas `@img/sharp-libvips-*/lib`; uma conversão PNG real no runner final torna essa verificação obrigatória no build. Sharp também é importado apenas no processamento de upload de imagem, marca d’água ou assinatura. Leituras de documentos/recibos não dependem da inicialização nativa. Páginas privadas têm error boundary com retry/referência sem mensagens internas. Rejeições Twilio expõem somente código numérico validado. Contas Google podem definir senha pelo reset/OTP existente, preservando conta e vínculo; login público continua genérico.
+
+`smoke:pages` verifica HTTP autenticado em app/banco locais com fixture temporária e limpeza; recusa VPS e não consulta provedores. Roteiro de homologação: `docs/whatsapp-production-pilot.md`. Robustez de leitura e cartão de erro não substituem identificar a causa remota.
+
 ## Diagnóstico de produção Twilio — complemento de 2026-11-11
 
 Autenticação real com o novo token foi confirmada; o remetente próprio permanece OFFLINE e não tem os callbacks/método esperados para o app. A integração usa o endpoint da própria VPS para receber mensagens e delivery status, com a mesma rota e assinatura validada. Ambiente local ainda usa Sandbox; um callback no domínio da VPS não envia eventos ao computador local. Valores de produção já fornecidos estão reunidos em fragmento privado ignorado, e `docs/vps-final-env-setup.md` orienta mesclagem, backup, migrations/recriação e homologação sem trocar a chave clínica existente.

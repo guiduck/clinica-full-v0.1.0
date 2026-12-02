@@ -54,7 +54,7 @@ export const landingContent = {
     {
       title: "Lembretes",
       description:
-        "Tenha uma estrutura para lembretes e confirmações, incluindo WhatsApp em etapas futuras do MVP.",
+        "Programe lembretes e confirmações por e-mail ou WhatsApp, conforme a configuração e o consentimento do paciente.",
       icon: HeartPulse
     }
   ],
@@ -62,6 +62,6 @@ export const landingContent = {
     "Privacidade e LGPD consideradas desde a primeira experiência pública.",
     "Acesso seguro com autenticação server-side e sessão por cookie HttpOnly.",
     "Organização clínica profissional sem expor dados sensíveis em páginas públicas.",
-    "Login e cadastro já funcionam sobre Prisma e PostgreSQL; recuperação de senha e páginas legais seguem como próximos refinamentos."
+    "Login com e-mail e senha ou Google, recuperação de acesso e termos de uso disponíveis."
   ]
 } as const;

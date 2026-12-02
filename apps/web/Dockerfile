@@ -30,6 +30,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 USER nextjs
+RUN node -e "require('sharp')({create:{width:1,height:1,channels:3,background:'#fff'}}).png().toBuffer().catch(error=>{console.error(error);process.exit(1)})"
 EXPOSE 3000
 CMD ["node", "server.js"]
 

@@ -13,14 +13,15 @@ export function BottomNavigation({ path }: { path: string }) {
   return (
     <nav
       aria-label="Navegação inferior"
-      className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-4 border-t bg-surface lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {BOTTOM_NAVIGATION_ITEMS.map((item) => (
         <Link
           key={item.href}
           href={item.href}
+          aria-current={isActiveNavigationPath(path, item.href) ? "page" : undefined}
           className={cn(
-            "flex flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground",
+            "flex min-w-0 flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground hover:bg-interaction-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
             isActiveNavigationPath(path, item.href) && "text-primary",
           )}
         >

@@ -25,7 +25,7 @@ export function LandingHero() {
           </a>
         </div>
         <ul className="mt-8 grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">
-          {["Sem autenticação real neste primeiro slice", "Conteúdo público indexável e rápido", "Português claro para o mercado brasileiro", "Preparado para evoluir com segurança"].map((item) => (
+          {["Acesso com e-mail e senha ou Google", "Conteúdo público sem dados de pacientes", "Português claro para o mercado brasileiro", "Documentos e confirmações em um só lugar"].map((item) => (
             <li key={item} className="flex items-start gap-2">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
               <span>{item}</span>
@@ -38,7 +38,7 @@ export function LandingHero() {
         <div className="rounded-md bg-secondary p-5">
           <div className="mb-5 flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Painel futuro</p>
+              <p className="text-sm font-medium text-muted-foreground">Exemplo de organização</p>
               <p className="text-xl font-semibold">Rotina clínica organizada</p>
             </div>
             <div className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">MVP</div>

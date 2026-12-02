@@ -11,6 +11,7 @@ import {
 } from "@/actions/finance";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog,
   DialogContent,
@@ -138,18 +139,37 @@ export function FinanceEntryDialog({
 
 export function FinanceEntryControls({ entry, onEdit }: { entry: FinanceEntryView; onEdit: () => void }) {
   const router = useRouter();
-  const [message, setMessage] = React.useState("");
+  const [result, setResult] = React.useState<FinanceActionState>({ ok: false, message: "" });
+  const [cancelOpen, setCancelOpen] = React.useState(false);
   const [isPending, startTransition] = React.useTransition();
   const changeStatus = (status: "efetivado" | "cancelado") => {
     const formData = new FormData();
     formData.set("entryId", entry.id);
     formData.set("status", status);
     startTransition(async () => {
-      const next = await setFinanceEntryStatusAction(formData);
-      setMessage(next.message);
-      if (next.ok) router.refresh();
+      try {
+        const next = await setFinanceEntryStatusAction(formData);
+        setResult(next);
+        if (next.ok) { setCancelOpen(false); router.refresh(); }
+      } catch {
+        setResult({ ok: false, message: "Não foi possível atualizar o lançamento. Tente novamente." });
+      }
     });
   };
   if (entry.status === "cancelado") return null;
-  return <div className="flex flex-wrap justify-end gap-1"><Button variant="ghost" size="icon" aria-label="Editar lançamento" onClick={onEdit} disabled={isPending}><Edit3 className="size-4" /></Button><Button variant="ghost" size="icon" aria-label="Cancelar lançamento" className="text-destructive" onClick={() => changeStatus("cancelado")} disabled={isPending}><Trash2 className="size-4" /></Button>{entry.status === "previsto" ? <Button size="icon" aria-label="Efetivar lançamento" onClick={() => changeStatus("efetivado")} disabled={isPending}><Check className="size-4" /></Button> : null}<span className="sr-only" aria-live="polite">{message}</span></div>;
+  return <>
+    <div className="flex flex-wrap justify-end gap-1">
+      <Button variant="ghost" size="icon" aria-label="Editar lançamento" onClick={onEdit} disabled={isPending}><Edit3 className="size-4" /></Button>
+      <Button variant="ghost" size="icon" aria-label="Cancelar lançamento" className="text-destructive" onClick={() => { setResult({ ok: false, message: "" }); setCancelOpen(true); }} disabled={isPending}><Trash2 className="size-4" /></Button>
+      {entry.status === "previsto" && <Button size="icon" aria-label="Efetivar lançamento" onClick={() => changeStatus("efetivado")} disabled={isPending}><Check className="size-4" /></Button>}
+      {!cancelOpen && result.message && <Alert className="basis-full text-left" variant={result.ok ? "success" : "destructive"}><AlertDescription>{result.message}</AlertDescription></Alert>}
+    </div>
+    <Dialog open={cancelOpen} onOpenChange={(open) => { if (!isPending) setCancelOpen(open); }}>
+      <DialogContent showCloseButton={!isPending}>
+        <DialogHeader><DialogTitle>Cancelar lançamento?</DialogTitle><DialogDescription>O lançamento “{entry.description}” será marcado como cancelado e deixará de compor os totais financeiros. O histórico será preservado.</DialogDescription></DialogHeader>
+        {result.message && !result.ok && <Alert variant="destructive"><AlertDescription>{result.message}</AlertDescription></Alert>}
+        <DialogFooter><Button variant="outline" disabled={isPending} onClick={() => setCancelOpen(false)}>Manter lançamento</Button><Button disabled={isPending} onClick={() => changeStatus("cancelado")}>{isPending ? "Cancelando…" : "Confirmar cancelamento"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </>;
 }

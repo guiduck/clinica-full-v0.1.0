@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   MessageSquare,
@@ -32,7 +33,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { isValidCpf } from "@/utils/validators/brazilian-documents";
@@ -572,19 +572,16 @@ function MessagesManager() {
             <MessageSquare className="size-5" />
           </span>
           <div>
-            <h2 className="font-semibold">Templates de mensagem</h2>
+            <h2 className="font-semibold">Exemplos de textos de mensagem</h2>
             <p className="text-sm text-muted-foreground">
-              Escreva o texto padrão de cobranças, lembretes, boas-vindas e
-              aniversários.
+              A edição de modelos ainda está em preparação. Estes exemplos não alteram os modelos usados nos envios.
             </p>
           </div>
         </div>
         <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
           <p className="font-medium">Como funciona</p>
           <p className="mt-1 text-muted-foreground">
-            Use etiquetas como <code>{"{{nomePaciente}}"}</code>,{" "}
-            <code>{"{{data}}"}</code> e <code>{"{{valor}}"}</code>. O sistema
-            substitui os valores no envio.
+            Para usar os modelos aprovados e preencher seus dados, abra <Link href="/mensagens" className="font-medium text-primary underline">Mensagens</Link> e escolha Programar mensagem. A edição abaixo serve apenas para preparar um rascunho.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -620,14 +617,11 @@ function MessagesManager() {
           <div>
             <h2 className="font-semibold">Fila de mensagens automáticas</h2>
             <p className="text-sm text-muted-foreground">
-              Mensagens programadas ficam disponíveis no Dashboard para revisão
-              antes do envio.
+              Consulte os envios e seus estados na aba Programadas da página Mensagens.
             </p>
           </div>
         </div>
-        <p className="py-5 text-center text-sm text-muted-foreground">
-          Nenhuma mensagem pendente.
-        </p>
+        <Button asChild variant="outline"><Link href="/mensagens?tab=programadas">Ver mensagens programadas</Link></Button>
       </Card>
       <Dialog
         open={editing !== null}
@@ -696,6 +690,11 @@ function SecuritySettings({ googleCalendar, callbackUri }: { googleCalendar: { c
   return (
     <div className="space-y-4">
       <GoogleCalendarCard connected={googleCalendar.connected} email={googleCalendar.email} callbackUri={callbackUri} />
+      <Card className="space-y-3 p-6">
+        <h2 className="font-semibold">Senha do aplicativo</h2>
+        <p className="text-sm text-muted-foreground">Se você entra com Google, pode definir uma senha para acessar também por e-mail. Enviaremos um código de verificação para o e-mail da sua conta. O acesso pelo Google continua disponível.</p>
+        <Button asChild variant="outline"><Link href="/recuperar-senha">Definir ou redefinir senha</Link></Button>
+      </Card>
       <Card className="p-6">
         <div className="flex gap-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-primary">
@@ -719,27 +718,9 @@ function SecuritySettings({ googleCalendar, callbackUri }: { googleCalendar: { c
         </div>
       </Card>
       <Card className="space-y-4 p-6">
-        <h2 className="font-semibold">Comunicação com pacientes</h2>
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="opt-whatsapp" className="font-normal">
-            Permitir lembretes automáticos por WhatsApp
-          </Label>
-          <Switch
-            id="opt-whatsapp"
-            checked
-            onCheckedChange={() => setPreferenceBlocked(true)}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="opt-email" className="font-normal">
-            Permitir notificações por e-mail
-          </Label>
-          <Switch
-            id="opt-email"
-            checked
-            onCheckedChange={() => setPreferenceBlocked(true)}
-          />
-        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Comunicação com pacientes</h2><Badge tone="warning">Preferências gerais em preparação</Badge></div>
+        <p className="text-sm text-muted-foreground">Os envios por WhatsApp e e-mail respeitam os consentimentos registrados para cada paciente. Preferências gerais da conta ainda não estão disponíveis.</p>
+        <Button variant="outline" onClick={() => setPreferenceBlocked(true)}>Sobre as preferências gerais</Button>
       </Card>
       <CapabilityNotice
         descriptor={{
@@ -758,7 +739,7 @@ function SecuritySettings({ googleCalendar, callbackUri }: { googleCalendar: { c
           key: "communication-preferences",
           title: "Preferências de comunicação em preparação",
           message:
-            "As preferências continuam como estavam. Elas poderão ser alteradas quando o serviço de configurações estiver conectado.",
+            "Ainda não é possível alterar preferências gerais de comunicação. Os envios seguem os consentimentos registrados para cada paciente.",
         }}
         open={preferenceBlocked}
         onOpenChange={setPreferenceBlocked}

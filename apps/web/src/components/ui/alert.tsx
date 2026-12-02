@@ -6,8 +6,8 @@ const alertVariants = cva("rounded-md border p-4 text-sm leading-6", {
   variants: {
     variant: {
       default: "border-border bg-card text-card-foreground",
-      destructive: "border-[#f0b7b0] bg-[#fff4f2] text-destructive",
-      success: "border-[#b8ddcd] bg-[#f0fbf6] text-[#1f6d4f]"
+      destructive: "border-danger-border bg-danger-soft text-destructive",
+      success: "border-success-border bg-success-soft text-success"
     }
   },
   defaultVariants: {
@@ -25,7 +25,7 @@ Alert.displayName = "Alert";
 
 const AlertTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h5 ref={ref} className={cn("mb-1 font-semibold leading-none", className)} {...props} />
+    <h5 ref={ref} className={cn("mb-1 font-semibold leading-snug", className)} {...props} />
   )
 );
 AlertTitle.displayName = "AlertTitle";

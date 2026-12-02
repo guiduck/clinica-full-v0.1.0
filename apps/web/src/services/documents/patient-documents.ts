@@ -1,4 +1,3 @@
-import sharp from "sharp";
 import { PDFDocument } from "pdf-lib";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/errors/domain-errors";
@@ -111,6 +110,7 @@ export async function uploadPatientDocument(userId: string, patientId: string, f
       if (pdf.getPageCount() > 100) throw new Error("Too many pages");
     } else {
       if (!hasRasterSignature(source, file.type)) throw new Error("Invalid image signature");
+      const { default: sharp } = await import("sharp");
       bytes = await sharp(source, { limitInputPixels: 16_000_000 }).rotate().png().toBuffer();
       contentType = "image/png";
       extension = "png";

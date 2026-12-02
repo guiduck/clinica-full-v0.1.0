@@ -19,7 +19,8 @@
     "worker:messages": "tsx src/workers/start-worker.ts",
     "storage:check": "tsx scripts/check-r2.ts",
     "integrations:check": "tsx scripts/check-integrations.ts",
-    "smoke:release": "tsx scripts/smoke-release.ts"
+    "smoke:release": "tsx scripts/smoke-release.ts",
+    "smoke:pages": "tsx scripts/smoke-pages.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1161.0",

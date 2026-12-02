@@ -1,4 +1,3 @@
-import sharp from "sharp";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/errors/domain-errors";
 import { watermarkFileSchema, hasRasterSignature } from "@/utils/validators/patient-document";
@@ -11,6 +10,7 @@ export async function saveWatermark(userId: string, file: File) {
   try {
     const source = Buffer.from(await file.arrayBuffer());
     if (!hasRasterSignature(source, file.type)) throw new Error("Invalid image signature");
+    const { default: sharp } = await import("sharp");
     bytes = await sharp(source, { limitInputPixels: 16_000_000 })
       .rotate().resize(1200, 600, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
   } catch {

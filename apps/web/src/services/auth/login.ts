@@ -7,7 +7,7 @@ import type { APIResponse, AuthResponse } from "@/types/api";
 export async function loginUser(email: string, password: string): Promise<APIResponse<AuthResponse & { token: string; expiresAt: string }>> {
   const user = await prisma.user.findUnique({
     where: {
-      email: email.toLowerCase()
+      email: email.trim().toLowerCase()
     }
   });
 

@@ -50,6 +50,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { DashboardSectionKey } from "@/types/ui-preferences";
 import type { FinanceEntryView } from "@/types/finance";
+import { formatBrazilianDate, formatTime24 } from "@/utils/formatters";
 import {
   buildDashboardFinanceViewModel,
   buildDashboardViewModel,
@@ -105,7 +106,7 @@ const dateLabel = (value: string) =>
     month: "short",
   }).format(new Date(value));
 const dateTimeLabel = (value: string) =>
-  new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
+  `${formatBrazilianDate(value)}, ${formatTime24(value)}`;
 const timeLabel = (value: string) =>
   new Intl.DateTimeFormat("pt-BR", {
     hour: "2-digit",

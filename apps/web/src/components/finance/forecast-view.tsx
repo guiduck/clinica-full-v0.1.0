@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { FinanceDateFilter } from "@/components/financeDateFilter";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -66,13 +67,6 @@ function isoDate(value: string) {
 function brDate(value: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : value;
-}
-function maskDate(value: string) {
-  return value
-    .replace(/\D/g, "")
-    .slice(0, 8)
-    .replace(/^(\d{2})(\d)/, "$1/$2")
-    .replace(/^(\d{2}\/\d{2})(\d)/, "$1/$2");
 }
 
 export function ForecastView({
@@ -306,32 +300,16 @@ export function ForecastView({
           </button>
         </div>
         <div className="grid gap-3 lg:grid-cols-[150px_150px_180px_1fr]">
-          <Field label="De">
-            <Input
-              inputMode="numeric"
-              value={from}
-              onChange={(e) =>
-                patch({ from: isoDate(maskDate(e.target.value)) || null })
-              }
-            />
-          </Field>
-          <Field label="Até">
-            <Input
-              inputMode="numeric"
-              value={to}
-              onChange={(e) =>
-                patch({ to: isoDate(maskDate(e.target.value)) || null })
-              }
-            />
-          </Field>
-          <Field label="Categoria">
+          <FinanceDateFilter label="De" value={from} onValueChange={(date) => patch({ from: date })} />
+          <FinanceDateFilter label="Até" value={to} onValueChange={(date) => patch({ to: date })} />
+          <Field label="Categoria" id="forecast-category-filter">
             <Select
               value={category}
               onValueChange={(v) =>
                 patch({ category: v === "todas" ? null : v })
               }
             >
-              <SelectTrigger>
+              <SelectTrigger id="forecast-category-filter">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -340,14 +318,15 @@ export function ForecastView({
               </SelectContent>
             </Select>
           </Field>
-          <Field label="Pesquisar">
+          <Field label="Pesquisar" id="forecast-search-filter">
             <div className="relative">
               <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
               <Input
+                id="forecast-search-filter"
                 className="pl-9"
                 value={q}
                 onChange={(e) => patch({ q: e.target.value || null })}
-                placeholder="Buscar por nome ou descrição..."
+                placeholder="Buscar por nome ou descrição…"
               />
             </div>
           </Field>
@@ -362,12 +341,14 @@ export function ForecastView({
       <div className="grid gap-4 xl:grid-cols-2">
         <EntryBlock
           title="A confirmar"
+          type={tab === "despesas" ? "despesa" : "receita"}
           entries={pending}
           empty="Nenhum lançamento a confirmar."
           onEdit={setEditingEntry}
         />
         <EntryBlock
           title="Efetivadas"
+          type={tab === "despesas" ? "despesa" : "receita"}
           entries={effective}
           empty="Nenhum lançamento efetivado."
           onEdit={setEditingEntry}
@@ -435,7 +416,7 @@ function Summary({
         <p className="text-xs uppercase tracking-wide text-muted-foreground">
           {label}
         </p>
-        <p className={cn("mt-1 text-2xl font-bold", tone)}>{money(value)}</p>
+        <p className={cn("mt-1 text-2xl font-bold tabular-nums", tone)}>{money(value)}</p>
         <div className="mt-3 border-t pt-2">
           <p className="text-[11px] uppercase text-muted-foreground">{sub}</p>
           <p className="text-sm">{money(subValue)}</p>
@@ -454,25 +435,29 @@ function Summary({
 }
 function Field({
   label,
+  id,
   children,
 }: {
   label: string;
+  id: string;
   children: React.ReactNode;
 }) {
   return (
     <div>
-      <Label className="mb-1 block text-xs">{label}</Label>
+      <Label htmlFor={id} className="mb-1 block text-xs">{label}</Label>
       {children}
     </div>
   );
 }
 function EntryBlock({
   title,
+  type,
   entries,
   empty,
   onEdit,
 }: {
   title: string;
+  type: FinanceEntryView["type"];
   entries: FinanceEntryView[];
   empty: string;
   onEdit: (entry: FinanceEntryView) => void;
@@ -486,7 +471,7 @@ function EntryBlock({
             {entries.length} lançamento(s)
           </p>
         </div>
-        <strong className="text-income">
+        <strong className={cn("tabular-nums", type === "despesa" ? "text-expense" : "text-income")}>
           {money(entries.reduce((sum, entry) => sum + entry.valueCents, 0))}
         </strong>
       </div>
@@ -513,7 +498,7 @@ function EntryBlock({
                     {entry.patientName} · {entry.category}
                   </p>
                 </div>
-                <p className="font-bold text-income">
+                <p className={cn("font-bold tabular-nums", entry.type === "despesa" ? "text-expense" : "text-income")}>
                   {money(entry.valueCents)}
                 </p>
               </div>

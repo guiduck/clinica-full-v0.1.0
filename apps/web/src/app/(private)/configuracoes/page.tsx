@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { googleRedirectUri } from "@/services/auth/google-oauth";
 import { GOOGLE_CALENDAR_CALLBACK_PATH } from "@/services/integrations/google-calendar";
 import { isDocumentStorageConfigured } from "@/services/storage/r2-storage";
-import { getWhatsAppConfig } from "@/services/notifications/whatsapp-config";
+import { getWhatsAppConfig, isWhatsAppSandbox } from "@/services/notifications/whatsapp-config";
 export default async function ConfiguracoesPage() {
   const user = await requireUser();
   const [googleCalendar, professional, watermark, assistant] = await Promise.all([
@@ -20,7 +20,7 @@ export default async function ConfiguracoesPage() {
     professional={professional}
     watermark={watermark ? { updatedAt: watermark.updatedAt.toISOString() } : null}
     storageReady={isDocumentStorageConfigured()}
-    assistant={{ enabled: assistant?.enabled ?? false, phone: assistant?.phone ?? null, verified: Boolean(assistant?.verifiedAt), twilioReady: Boolean(getWhatsAppConfig()), aiReady: Boolean(process.env.OPENAI_API_KEY?.trim()), jobs: assistant?.jobs.map((job) => ({ ...job, createdAt: job.createdAt.toISOString() })) ?? [] }}
+    assistant={{ enabled: assistant?.enabled ?? false, phone: assistant?.phone ?? null, verified: Boolean(assistant?.verifiedAt), twilioReady: Boolean(getWhatsAppConfig()) && (process.env.NODE_ENV !== "production" || !isWhatsAppSandbox()), aiReady: Boolean(process.env.OPENAI_API_KEY?.trim()), jobs: assistant?.jobs.map((job) => ({ ...job, createdAt: job.createdAt.toISOString() })) ?? [] }}
     googleCalendar={googleCalendar}
     googleCalendarCallbackUri={googleRedirectUri(GOOGLE_CALENDAR_CALLBACK_PATH)}
   />;

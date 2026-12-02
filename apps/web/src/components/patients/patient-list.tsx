@@ -81,10 +81,10 @@ export function PatientList({
     }
   }, [deferredQuery, filter, params, router]);
   return (
-    <main className="app-page space-y-6">
+    <section className="app-page space-y-6" aria-labelledby="patient-list-heading">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Pacientes</h1>
+          <h1 id="patient-list-heading" className="text-3xl font-bold">Pacientes</h1>
           <p className="mt-1 text-muted-foreground">
             Gestão da sua carteira clínica
           </p>
@@ -97,8 +97,13 @@ export function PatientList({
       <Card className="p-5">
         <div className="flex flex-col gap-3 lg:flex-row">
           <div className="relative flex-1">
+            <label htmlFor="patient-search" className="sr-only">Buscar pacientes por nome, CPF, e-mail ou telefone</label>
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              id="patient-search"
+              name="patient-search"
+              type="search"
+              autoComplete="off"
               className="pl-9"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -254,7 +259,7 @@ export function PatientList({
           if (!value && params.get("new")) router.replace("/pacientes");
         }}
       />
-    </main>
+    </section>
   );
 }
 function Action({

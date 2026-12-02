@@ -1,6 +1,6 @@
 # Próxima Spec — homologação e recuperação de produção
 
-Brief de 11/11/2026 preparado com `specify-prompt-engineer`, baseado no roadmap/handoff, overview, product spec, backlog, ADRs, guia de release, prompt Lovable e referências `references/clinica-full` de perfil do paciente, contratos e recibos. Pronto para `/speckit.specify`.
+Brief revisado em 02/12/2026 com `specify-prompt-engineer`, baseado no roadmap/handoff, overview, product spec, backlog, ADRs, guia de release, roteiro de piloto, prompt Lovable e referências `references/clinica-full` de perfil do paciente, contratos e recibos. Pronto para `/speckit.specify`.
 
 ## Feature Intent
 
@@ -10,10 +10,14 @@ Brief de 11/11/2026 preparado com `specify-prompt-engineer`, baseado no roadmap/
 
 ## Contexto atual
 
-Editor/PDF privado, fonte cifrada, versões, recibos, assinatura simples do paciente por OTP/canvas/evidências, termos e assistente administrativo estão implementados. Banco/Redis/FFmpeg/arquivos são reais no smoke local; Twilio/OpenAI/e-mail são simulados. R2, sender/aprovações Meta, entrega de OTP e transcrição real ainda não foram homologados. Ambiente local não deve sobrescrever o `.env`/chave clínica da VPS.
+Complemento desta revisão: `.env` efetivo e causa libvips do erro remoto foram confirmados pelo usuário. Modal guiado com expiração/verificação real, UX geral e scripts de diagnóstico/atualização com backup foram implementados localmente. O piloto local exercitou Server Action e webhook assinado sem provedores externos. O arquivo capturado ainda selecionava Sandbox; callbacks preenchidos no console não estavam refletidos na última consulta API. Publicar e aplicar as correções antes do piloto externo; usar `docs/vps-update-2026-12-02.md` e `docs/design-ux-review-2026-12-02.md`.
+
+Editor/PDF privado, versões, recibos, assinatura simples por OTP/canvas/evidências, termos e assistente estão implementados. O usuário comprovou publicação de `5eb2274`/12 migrations. R2 passou em escrita/leitura/remoção temporária real. Em 02/12 a Twilio confirmou sender ONLINE e sete templates APPROVED, mas os callbacks estão vazios. OpenAI autentica/consulta o modelo; inferência/áudio e entrega de OTP não foram homologados. HTTP 500 foi relatado no Financeiro e no paciente, com Previsibilidade funcional: identificar a causa no log e corrigir antes de encerrar. Não sobrescrever o `.env`/chave clínica da VPS com o ambiente local.
 
 ## In Scope
 
+- confirmar na VPS a correção do empacotamento libvips reproduzido em Linux e a operação de Financeiro/paciente após publicação, usando logs para investigar qualquer falha remanescente, sem silenciar erros como listas vazias;
+- orientar senha para conta Google pelo mesmo e-mail/OTP, sem contornar autenticação ou criar conta duplicada;
 - configurar credenciais de modo seguro e verificar sender, modelos, webhook assinado, mídia protegida e regras de entrega;
 - testar telefone/e-mail controlados pelo operador: vínculo, menu, áudio autorizado, correções, cancelamento, confirmação, deduplicação e recuperação do worker;
 - homologar PDF, fonte/versões, upload/download, OTP, revogação/expiração e evidências no R2;

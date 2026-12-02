@@ -1,5 +1,7 @@
 # Configuração final da VPS e callbacks Twilio
 
+> Atualização operacional de 02/12/2026: o usuário confirmou que a VPS usa `/srv/projects/clinica-full-v0.1.0/apps/web/.env`. Os arquivos `.env.twilio.vps` e `.env.vps.merge` mencionados abaixo são auxiliares locais. Para a revisão de UX/vínculo e atualização com backup, seguir `docs/vps-update-2026-12-02.md`; os checkpoints abaixo são históricos.
+
 Atualização de 11/11/2026. Este documento orienta a atualização; não foi executado deploy nem alterada a configuração da Twilio.
 
 ## Resultado da verificação atual

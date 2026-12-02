@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/errors/domain-errors";
 import { encryptSensitiveValue } from "@/lib/security/encryption";
 import { sha256 } from "@/services/documents/document-integrity";
-import { getWhatsAppConfig } from "@/services/notifications/whatsapp-config";
+import { getWhatsAppConfig, isWhatsAppSandbox } from "@/services/notifications/whatsapp-config";
 import { toWhatsAppAddress } from "@/utils/whatsapp/addresses";
 import { ASSISTANT_CONSENT_VERSION } from "@/constants/legal";
 import { ASSISTANT_MENU } from "@/constants/whatsapp-assistant";
@@ -11,6 +11,7 @@ import type { AssistantInbound } from "@/types/whatsapp-assistant";
 
 export async function startAssistantPairing(userId: string, phone: string) {
   if (!getWhatsAppConfig()) throw new DomainError("CONFIGURATION", "O administrador precisa configurar a Twilio antes de ativar o assistente.");
+  if (process.env.NODE_ENV === "production" && isWhatsAppSandbox()) throw new DomainError("CONFIGURATION", "O assistente ainda está em configuração de testes. O administrador precisa selecionar o número de produção antes de ativá-lo.");
   const digits = phone.replace(/\D/g, "");
   if (!/^[1-9]{2}\d{8,9}$/.test(digits)) throw new DomainError("VALIDATION", "Informe seu telefone brasileiro com DDD, sem o código do país.");
   const canonical = toWhatsAppAddress(digits);
@@ -19,9 +20,10 @@ export async function startAssistantPairing(userId: string, phone: string) {
   // Re-pairing must not revive commands queued for a previous authorization.
   await disableAssistant(userId);
   const code = randomBytes(10).toString("hex").toUpperCase();
-  const data = { pendingPhone: canonical, pairingHash: sha256(code), pairingExpiresAt: new Date(Date.now() + 10 * 60_000), enabled: false, phone: null, encryptedState: null, stateExpiresAt: null, consentVersion: ASSISTANT_CONSENT_VERSION };
+  const expiresAt = new Date(Date.now() + 10 * 60_000);
+  const data = { pendingPhone: canonical, pairingHash: sha256(code), pairingExpiresAt: expiresAt, enabled: false, verifiedAt: null, phone: null, encryptedState: null, stateExpiresAt: null, consentVersion: ASSISTANT_CONSENT_VERSION };
   await prisma.whatsAppAssistant.upsert({ where: { userId }, create: { userId, ...data }, update: data });
-  return { code, sender: getWhatsAppConfig()!.from, message: `VINCULAR ${code}` };
+  return { code, sender: getWhatsAppConfig()!.from, message: `VINCULAR ${code}`, expiresAt: expiresAt.toISOString() };
 }
 
 export async function disableAssistant(userId: string) {

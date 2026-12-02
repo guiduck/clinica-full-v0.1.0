@@ -27,7 +27,7 @@ export default async function PatientFinancePage({ params, searchParams }: Props
   }
 
   return (
-    <main className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
+    <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto grid max-w-5xl gap-6">
         <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -53,6 +53,6 @@ export default async function PatientFinancePage({ params, searchParams }: Props
 
         <PatientFinancialProfileForm patientId={patient.id} initialProfile={patient.financialProfile} />
       </div>
-    </main>
+    </div>
   );
 }

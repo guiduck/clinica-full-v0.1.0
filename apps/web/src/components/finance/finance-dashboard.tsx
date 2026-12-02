@@ -32,6 +32,7 @@ import {
   YAxis,
 } from "recharts";
 import { CapabilityNotice } from "@/components/feedback/capability-notice";
+import { FinanceDateFilter } from "@/components/financeDateFilter";
 import { generateReceiptAction } from "@/actions/documents";
 import {
   FinanceEntryControls,
@@ -113,12 +114,6 @@ function isoFromBR(value: string) {
 function brFromIso(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
-}
-function maskDate(value: string) {
-  const d = value.replace(/\D/g, "").slice(0, 8);
-  return d
-    .replace(/^(\d{2})(\d)/, "$1/$2")
-    .replace(/^(\d{2}\/\d{2})(\d)/, "$1/$2");
 }
 
 function monthsForPeriod(period: string) {
@@ -275,7 +270,7 @@ export function FinanceDashboard({
       <>
         <div className="mt-5 grid gap-3 md:grid-cols-[140px_150px_150px_160px_1fr]">
           <div>
-            <Label className="text-xs">Período</Label>
+            <Label htmlFor="finance-period-filter" className="text-xs">Período</Label>
             <Select
               value={period}
               onValueChange={(value) =>
@@ -287,7 +282,7 @@ export function FinanceDashboard({
                 })
               }
             >
-              <SelectTrigger className="mt-1">
+              <SelectTrigger id="finance-period-filter" className="mt-1">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -300,45 +295,17 @@ export function FinanceDashboard({
               </SelectContent>
             </Select>
           </div>
+          <FinanceDateFilter label="De" value={from} onValueChange={(date) => patchQuery({ from: date, period: "custom" })} />
+          <FinanceDateFilter label="Até" value={to} onValueChange={(date) => patchQuery({ to: date, period: "custom" })} />
           <div>
-            <Label className="text-xs">De</Label>
-            <Input
-              className="mt-1"
-              inputMode="numeric"
-              placeholder="dd/mm/aaaa"
-              value={from}
-              onChange={(e) =>
-                patchQuery({
-                  from: isoFromBR(maskDate(e.target.value)) || null,
-                  period: "custom",
-                })
-              }
-            />
-          </div>
-          <div>
-            <Label className="text-xs">Até</Label>
-            <Input
-              className="mt-1"
-              inputMode="numeric"
-              placeholder="dd/mm/aaaa"
-              value={to}
-              onChange={(e) =>
-                patchQuery({
-                  to: isoFromBR(maskDate(e.target.value)) || null,
-                  period: "custom",
-                })
-              }
-            />
-          </div>
-          <div>
-            <Label className="text-xs">Status</Label>
+            <Label htmlFor="finance-status-filter" className="text-xs">Status</Label>
             <Select
               value={status}
               onValueChange={(value) =>
                 patchQuery({ status: value === "todos" ? null : value })
               }
             >
-              <SelectTrigger className="mt-1">
+              <SelectTrigger id="finance-status-filter" className="mt-1">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -350,12 +317,13 @@ export function FinanceDashboard({
             </Select>
           </div>
           <div>
-            <Label className="text-xs">Pesquisar</Label>
+            <Label htmlFor="finance-search-filter" className="text-xs">Pesquisar</Label>
             <div className="relative mt-1">
               <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
               <Input
+                id="finance-search-filter"
                 className="pl-9"
-                placeholder="Nome ou descrição..."
+                placeholder="Nome ou descrição…"
                 value={query}
                 onChange={(e) => patchQuery({ q: e.target.value || null })}
               />
@@ -719,7 +687,7 @@ function Metric({
         <p className="text-xs uppercase tracking-wide text-muted-foreground">
           {label}
         </p>
-        <p className={cn("mt-1 text-xl font-bold", tone)}>{value}</p>
+        <p className={cn("mt-1 text-xl font-bold tabular-nums", tone)}>{value}</p>
       </div>
       <span
         className={cn(

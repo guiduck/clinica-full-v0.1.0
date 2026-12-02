@@ -91,9 +91,17 @@ export class TwilioWhatsAppSender implements WhatsAppSender {
     );
 
     if (!response.ok) {
+      // Never expose the provider's message: it can contain phone numbers or request data.
+      let failureReason = "Falha operacional ao enviar WhatsApp.";
+      try {
+        const error = await response.json() as { code?: unknown };
+        if (typeof error.code === "number" && Number.isInteger(error.code) && error.code >= 10000 && error.code <= 99999) {
+          failureReason = `A Twilio recusou o envio (código ${error.code}). Confira esse código no Console Twilio antes de tentar novamente.`;
+        }
+      } catch { /* Non-JSON responses retain the safe generic reason. */ }
       return {
         ok: false,
-        failureReason: "Falha operacional ao enviar WhatsApp."
+        failureReason
       };
     }
 

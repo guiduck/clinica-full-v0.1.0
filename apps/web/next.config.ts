@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
   output: "standalone",
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
   outputFileTracingRoot: process.cwd(),
+  // Sharp's native addon loads libvips via the ELF runtime path. Next 15's
+  // tracing includes the addon but can omit these platform-specific libraries.
+  outputFileTracingIncludes: {
+    "/**": ["./node_modules/@img/sharp-libvips-*/lib/**/*"],
+  },
   poweredByHeader: false,
   reactStrictMode: true,
   experimental: {
