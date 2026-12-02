@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/errors/domain-errors";
 import { getPublicAppUrl } from "@/services/email/email-config";
+import { LOCAL_ADMIN_EMAIL } from "@/constants/admin-auth";
 
 type GoogleTokenResponse = {
   access_token?: string;
@@ -71,18 +72,22 @@ export async function getGoogleProfile(accessToken: string) {
 }
 
 export async function findOrCreateGoogleUser(profile: GoogleProfile) {
+  const email = profile.email.trim().toLowerCase();
+  if (!profile.email_verified || email === LOCAL_ADMIN_EMAIL) throw new DomainError("VALIDATION", "A conta Google precisa possuir um e-mail verificado.");
   const account = await prisma.oAuthAccount.findUnique({
     where: { provider_providerAccountId: { provider: "google", providerAccountId: profile.sub } },
     include: { user: true },
   });
-  if (account) return account.user;
+  if (account) {
+    if (account.user.email.toLowerCase() !== email) throw new DomainError("VALIDATION", "O e-mail da conta Google mudou. Confira a conta selecionada.");
+    return prisma.user.update({ where: { id: account.userId }, data: { emailVerifiedAt: new Date(), emailOwnershipVerifiedAt: new Date() } });
+  }
 
-  const email = profile.email.trim().toLowerCase();
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.upsert({
       where: { email },
-      update: { emailVerifiedAt: new Date() },
-      create: { name: profile.name?.trim() || email.split("@")[0], email, passwordHash: null, emailVerifiedAt: new Date() },
+      update: { emailVerifiedAt: new Date(), emailOwnershipVerifiedAt: new Date() },
+      create: { name: profile.name?.trim() || email.split("@")[0], email, passwordHash: null, emailVerifiedAt: new Date(), emailOwnershipVerifiedAt: new Date() },
     });
     await tx.oAuthAccount.create({ data: { userId: user.id, provider: "google", providerAccountId: profile.sub, email } });
     return user;

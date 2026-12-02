@@ -71,11 +71,17 @@ def main():
         web, worker = (environment(container) for container in containers)
 
     pending = 0
+    warnings = 0
 
     def check(label, ok):
         nonlocal pending
         print(("OK" if ok else "PENDENTE") + " — " + label)
         pending += not ok
+
+    def warn(label, ok):
+        nonlocal warnings
+        print(("OK" if ok else "AVISO") + " — " + label)
+        warnings += not ok
 
     for label, ok in preserved_checks:
         check(label, ok)
@@ -99,11 +105,11 @@ def main():
     for key in ["SESSION_SECRET", "R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"]:
         check("web: " + key, bool((web.get(key) or "").strip()))
     legal_name = (web.get("LEGAL_OPERATOR_NAME") or "").strip()
-    check("web: responsável jurídico sem texto de exemplo", len(legal_name) > 2 and legal_name.casefold() not in ["nome completo ou razão social", "nome completo", "razão social", "seu nome", "seu nome ou razão social"])
+    warn("web: responsável jurídico sem texto de exemplo", len(legal_name) > 2 and legal_name.casefold() not in ["nome completo ou razão social", "nome completo", "razão social", "seu nome", "seu nome ou razão social"])
     legal_document = re.sub(r"\D", "", web.get("LEGAL_OPERATOR_DOCUMENT") or "")
-    check("web: CPF/CNPJ do responsável preenchido", len(legal_document) in [11, 14])
+    warn("web: CPF/CNPJ do responsável preenchido", len(legal_document) in [11, 14])
     legal_email = (web.get("LEGAL_PRIVACY_EMAIL") or "").strip()
-    check("web: e-mail de privacidade sem exemplo", bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", legal_email)) and not legal_email.lower().endswith(("@example.com", "@exemplo.com", "@seudominio.com", ".invalid")))
+    warn("web: e-mail de privacidade sem exemplo", bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", legal_email)) and not legal_email.lower().endswith(("@example.com", "@exemplo.com", "@seudominio.com", ".invalid")))
     for key in ["NEXT_PUBLIC_APP_URL", "NEXT_PUBLIC_API_BASE_URL", "NEXT_PUBLIC_SITE_URL"]:
         check("web: " + key, web.get(key) == BASE)
     for key in ["TWILIO_WEBHOOK_URL", "TWILIO_STATUS_CALLBACK_URL"]:
@@ -113,7 +119,7 @@ def main():
     check("web: armazenamento R2", web.get("DOCUMENT_STORAGE_DRIVER") == "r2")
     email_key = {"resend": "RESEND_API_KEY", "sendgrid": "SENDGRID_API_KEY"}.get((web.get("EMAIL_PROVIDER") or "").lower())
     check("web: e-mail transacional", bool(email_key and web.get(email_key) and web.get("EMAIL_FROM")))
-    print(f"{pending} pendência(s). Nenhum segredo foi exibido; nenhuma mensagem foi enviada.")
+    print(f"{pending} pendência(s) técnica(s); {warnings} aviso(s) não bloqueante(s). Nenhum segredo foi exibido; nenhuma mensagem foi enviada.")
     print("Presença/configuração não comprova autenticação ou entrega nos provedores.")
     return 1 if pending else 0
 

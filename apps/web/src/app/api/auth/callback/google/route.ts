@@ -24,8 +24,10 @@ export async function GET(request: NextRequest) {
     const profile = await getGoogleProfile(tokens.access_token);
     const user = await findOrCreateGoogleUser(profile);
     const session = await createSession(user.id);
-    const response = NextResponse.redirect(`${getPublicAppUrl()}/dashboard`);
+    const destination = request.cookies.get("google_oauth_return_to")?.value === "/admin" ? "/admin" : "/dashboard";
+    const response = NextResponse.redirect(`${getPublicAppUrl()}${destination}`);
     response.cookies.delete("google_oauth_state");
+    response.cookies.delete("google_oauth_return_to");
     response.cookies.set(sessionCookieName, session.token, {
       httpOnly: true,
       secure: getPublicAppUrl().startsWith("https://"),

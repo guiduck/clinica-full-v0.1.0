@@ -26,6 +26,7 @@ export default async function PrivateLayout({
   return (
     <AppShell
       userName={user.name}
+      isAdmin={user.isAdmin}
       shell={shell}
       appointmentPatients={patients.map((patient) => ({
         id: patient.id,

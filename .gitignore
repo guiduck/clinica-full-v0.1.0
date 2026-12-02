@@ -7,8 +7,11 @@ dist/
 build/
 coverage/
 output/playwright/
+apps/web/output/playwright/
 *.log
 *.tsbuildinfo
+__pycache__/
+*.pyc
 .env*
 !.env.example
 !.env.vps.example

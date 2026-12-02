@@ -11,6 +11,7 @@ import {
   processScheduledMessage,
   recoverQueuedMessages,
 } from "@/services/messages/scheduled-messages";
+import { checkWorkerFfmpeg, publishWorkerHeartbeat } from "@/services/admin/worker-heartbeat";
 
 loadEnvConfig(process.cwd());
 const connection = createRedisConnection();
@@ -42,13 +43,32 @@ assistantWorker.on("failed", (job) => console.error("[assistant-worker] job falh
 worker.on("completed", (job) => {
   console.info("[message-worker] job concluído", job.id);
 });
-worker.on("failed", (job, error) => {
-  console.error("[message-worker] job falhou", job?.id, error.message);
+worker.on("failed", (job) => {
+  console.error("[message-worker] job falhou", job?.id, "JOB_FAILED");
 });
+worker.on("error", () => console.error("[message-worker] WORKER_CONNECTION_FAILURE"));
+assistantWorker.on("error", () => console.error("[assistant-worker] WORKER_CONNECTION_FAILURE"));
 
 let recovering = false;
+let ffmpegReady = false;
+let recoveryReady = false;
+let stopping = false;
+let heartbeatInFlight: Promise<void> | null = null;
+function heartbeat(): Promise<void> {
+  if (heartbeatInFlight) return heartbeatInFlight;
+  heartbeatInFlight = (async () => {
+    try {
+      await publishWorkerHeartbeat({
+        status: stopping ? "stopped" : "running", ffmpegReady,
+        queueReady: !stopping && recoveryReady && connection!.status === "ready" && worker.isRunning() && assistantWorker.isRunning(),
+      });
+    } catch { console.error("[message-worker] HEARTBEAT_FAILED"); }
+  })().finally(() => { heartbeatInFlight = null; });
+  return heartbeatInFlight;
+}
+void checkWorkerFfmpeg().then((ready) => { ffmpegReady = ready; return heartbeat(); });
 async function recover() {
-  if (recovering) return;
+  if (recovering || stopping) return;
   recovering = true;
   try {
     const count = await recoverQueuedMessages();
@@ -57,17 +77,24 @@ async function recover() {
     }
     await maintainAssistantJobs();
     await recoverAssistantJobs();
-  } catch (error) {
-    console.error("[message-worker] falha na recuperação", error);
-  } finally { recovering = false; }
+    recoveryReady = true;
+  } catch {
+    recoveryReady = false;
+    console.error("[message-worker] RECOVERY_FAILED");
+  } finally { recovering = false; await heartbeat(); }
 }
 
 void recover();
-const recoveryTimer = setInterval(() => void recover(), 15_000);
+const recoveryTimer = setInterval(() => { void heartbeat(); void recover(); }, 15_000);
 
 async function shutdown(signal: string) {
+  if (stopping) return;
+  stopping = true;
   console.info(`[message-worker] encerrando por ${signal}`);
   clearInterval(recoveryTimer);
+  const wasPublishing = Boolean(heartbeatInFlight);
+  await heartbeat();
+  if (wasPublishing) await heartbeat();
   await worker.close();
   await assistantWorker.close();
   await connection!.quit();

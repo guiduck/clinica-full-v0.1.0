@@ -1,5 +1,17 @@
 # Roadmap
 
+## Administração, saúde e custos de IA — 2026-12-02
+
+Status: `implementado e validado localmente; publicação e piloto reais pendentes`.
+
+- Corrigido bloqueio indevido de homologação por identidade jurídica ausente: avisos no admin/páginas públicas e diagnóstico não bloqueante. Nenhuma empresa ou CNPJ é exigido como requisito técnico dos testes.
+- Painel `/admin` separado da área profissional, login local configurável e lista de e-mails verificados. Credencial de teste e dois e-mails foram autorizados explicitamente pelo operador; sem senha embutida ou promoção de clientes comuns.
+- Prova de posse administrativa separada do cadastro com verificação desligada; segunda migration aditiva `20261202000200_verified_admin_identity`, preservando vínculos Google existentes e reservando a identidade local do admin.
+- Saúde/histórico de serviços, heartbeat do worker/FFmpeg, filas persistidas e livro de chamadas de IA por origem/operação/modelo. Estimativas USD preservam tarifas/base e distinguem consumo desconhecido de zero. Registro inicial durável precede requests pagos.
+- Migration aditiva `20261202000100_admin_observability` (14 total) aplicada no PostgreSQL local. Implantação continua pelo script de backup/build/recriação, usando o `.env` original. A execução remota relatada parou antes de build/deploy na pré-validação da versão anterior.
+- Gate: 102 arquivos/357 testes, 3 regressões Python, lint/typecheck, Compose, duas imagens Linux, conversão Sharp e HTTP/Playwright aprovados; heartbeat/filas/FFmpeg reais em ambiente isolado, sem mensagens ou inferência externa.
+- Arquitetura e limites: `docs/admin-observability.md`; comandos: `docs/vps-update-2026-12-02.md`. Próximo item continua homologação real/recuperação; não declarar entrega de WhatsApp, áudio, OTP ou restauração concluída apenas pelo painel.
+
 ## UX geral, onboarding e atualização segura — 2026-12-02
 
 Status: `implementado e validado localmente; publicação e piloto reais pendentes`.

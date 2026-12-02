@@ -6,6 +6,7 @@ import { passwordResetEmail } from "@/emails/password-reset";
 import { getPublicAppUrl, isEmailConfigured } from "@/services/email/email-config";
 import { sendTransactionalEmail } from "@/services/email/email-sender";
 import { AUTH_TOKEN_KINDS, consumeAuthToken, issueAuthCode, issueAuthToken, verifyAuthCode } from "./auth-tokens";
+import { LOCAL_ADMIN_EMAIL } from "@/constants/admin-auth";
 
 export async function sendAccountVerification(user: { id: string; name: string; email: string }) {
   const token = await issueAuthToken(user.id, AUTH_TOKEN_KINDS.emailVerification, 24 * 60);
@@ -16,12 +17,13 @@ export async function sendAccountVerification(user: { id: string; name: string; 
 export async function verifyAccountEmail(token: string) {
   const record = await consumeAuthToken(token, AUTH_TOKEN_KINDS.emailVerification);
   await prisma.$transaction([
-    prisma.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date() } }),
+    prisma.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date(), emailOwnershipVerifiedAt: new Date() } }),
     prisma.authToken.update({ where: { id: record.id }, data: { consumedAt: new Date() } }),
   ]);
 }
 
 export async function requestPasswordReset(email: string) {
+  if (email.trim().toLowerCase() === LOCAL_ADMIN_EMAIL) return;
   if (!isEmailConfigured()) {
     throw new DomainError("EMAIL_NOT_CONFIGURED", "O provedor de e-mail ainda não foi configurado.");
   }
@@ -35,7 +37,7 @@ export async function requestPasswordReset(email: string) {
 export async function resetPassword(token: string, password: string) {
   const record = await consumeAuthToken(token, AUTH_TOKEN_KINDS.passwordReset);
   await prisma.$transaction([
-    prisma.user.update({ where: { id: record.userId }, data: { passwordHash: hashPassword(password), emailVerifiedAt: new Date() } }),
+    prisma.user.update({ where: { id: record.userId }, data: { passwordHash: hashPassword(password), emailVerifiedAt: new Date(), emailOwnershipVerifiedAt: new Date() } }),
     prisma.authToken.update({ where: { id: record.id }, data: { consumedAt: new Date() } }),
     prisma.session.deleteMany({ where: { userId: record.userId } }),
   ]);
@@ -51,7 +53,7 @@ export async function resetPasswordWithCode(email: string, code: string, passwor
     if (claimed.count !== 1) throw new DomainError("INVALID_TOKEN", "O código é inválido ou já expirou.");
     await transaction.user.update({
       where: { id: record.userId },
-      data: { passwordHash: hashPassword(password), emailVerifiedAt: new Date() },
+      data: { passwordHash: hashPassword(password), emailVerifiedAt: new Date(), emailOwnershipVerifiedAt: new Date() },
     });
     await transaction.session.deleteMany({ where: { userId: record.userId } });
   });

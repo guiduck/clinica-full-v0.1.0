@@ -12,6 +12,7 @@ import { AppNavigation } from "./app-navigation";
 function AppShellComponent({
   children,
   userName,
+  isAdmin = false,
   shell,
   appointmentPatients = [],
   whatsappConfigured = false,
@@ -44,7 +45,7 @@ function AppShellComponent({
               <div className="min-h-screen bg-background">
                 <a href="#main-content" className="sr-only z-[100] rounded-md bg-primary px-4 py-3 font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-ring">Pular para o conteúdo</a>
                 <AppNavigation />
-                <AppHeader userName={userName} shell={shell} />
+                <AppHeader userName={userName} shell={shell} isAdmin={isAdmin} />
                 <main id="main-content" tabIndex={-1} className="min-w-0 scroll-mt-20 pb-[calc(4rem+env(safe-area-inset-bottom))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring lg:ml-14 lg:pb-0">{children}</main>
                 <OnboardingTour userName={userName} />
               </div>

@@ -5,6 +5,7 @@ import type { APIResponse, UserDTO } from "@/types/api";
 import { isEmailVerificationRequired } from "@/services/email/email-config";
 import { sendAccountVerification } from "@/services/auth/email-flows";
 import { LEGAL_VERSION } from "@/constants/legal";
+import { LOCAL_ADMIN_EMAIL } from "@/constants/admin-auth";
 
 type RegisterUserInput = {
   name: string;
@@ -14,7 +15,8 @@ type RegisterUserInput = {
 };
 
 export async function registerUser(input: RegisterUserInput): Promise<APIResponse<UserDTO & { requiresEmailVerification: boolean }>> {
-  const email = input.email.toLowerCase();
+  const email = input.email.trim().toLowerCase();
+  if (email === LOCAL_ADMIN_EMAIL) return createAPIError("Não foi possível cadastrar este e-mail.", 409);
   const existingUser = await prisma.user.findUnique({
     where: {
       email

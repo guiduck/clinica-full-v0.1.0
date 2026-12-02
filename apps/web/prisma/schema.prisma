@@ -7,15 +7,22 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  user
+  admin
+}
+
 model User {
   id                   String                    @id @default(cuid())
   name                 String
   email                String                    @unique
+  role                 UserRole                  @default(user)
   cpf                  String?                   @unique
   specialty            String?
   council              String?
   passwordHash         String?
   emailVerifiedAt      DateTime?
+  emailOwnershipVerifiedAt DateTime?
   createdAt            DateTime                  @default(now())
   updatedAt            DateTime                  @updatedAt
   patients             Patient[]
@@ -38,6 +45,62 @@ model User {
   watermark            UserWatermark?
   whatsappAssistant    WhatsAppAssistant?
   legalAcceptances     LegalAcceptance[]
+  aiUsageEvents        AiUsageEvent[]
+}
+
+model AiUsageEvent {
+  id                String   @id @default(cuid())
+  userId            String?
+  source            String
+  operation         String
+  sourceRef         String?
+  provider          String   @default("openai")
+  model             String
+  status            String   @default("started")
+  providerRequestId String?
+  httpStatus        Int?
+  inputTokens       Int?
+  cachedInputTokens Int?
+  outputTokens      Int?
+  audioSeconds      Float?
+  estimatedCostUsd  Decimal? @db.Decimal(18, 9)
+  pricingSnapshot   Json?
+  errorCode         String?
+  durationMs        Int?
+  startedAt         DateTime @default(now())
+  completedAt       DateTime?
+  user              User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([startedAt])
+  @@index([source, operation, startedAt])
+  @@index([userId, startedAt])
+}
+
+model ServiceHeartbeat {
+  key        String   @id
+  status     String
+  lastSeenAt DateTime
+  details    Json?
+  updatedAt  DateTime @updatedAt
+}
+
+model ServiceCheck {
+  id        String   @id @default(cuid())
+  service   String
+  status    String
+  latencyMs Int?
+  code      String?
+  checkedAt DateTime @default(now())
+
+  @@index([service, checkedAt])
+  @@index([checkedAt])
+}
+
+model AdminLoginThrottle {
+  key          String   @id
+  failures     Int      @default(0)
+  windowStart  DateTime @default(now())
+  blockedUntil DateTime?
 }
 
 model AuthToken {

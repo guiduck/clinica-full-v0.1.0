@@ -76,13 +76,13 @@ NEXT_PUBLIC_SITE_URL="https://clinica-full.gfig.space"
 DOCUMENT_STORAGE_DRIVER="r2"
 ```
 
-Preencha os dados públicos do responsável pelo aplicativo:
+Durante os testes, os dados públicos do responsável podem ficar vazios. Desde 02/12/2026 sua ausência gera aviso administrativo não bloqueante; preencher com dados reais quando forem definidos, sem usar texto de exemplo:
 
 ```dotenv
-LEGAL_OPERATOR_NAME="nome completo ou razão social"
-LEGAL_OPERATOR_DOCUMENT="CPF ou CNPJ"
-LEGAL_PRIVACY_EMAIL="email para solicitações de privacidade"
-LEGAL_OPERATOR_ADDRESS="endereço, opcional no código atual"
+LEGAL_OPERATOR_NAME=""
+LEGAL_OPERATOR_DOCUMENT=""
+LEGAL_PRIVACY_EMAIL=""
+LEGAL_OPERATOR_ADDRESS=""
 ```
 
 Se a VPS ainda não possui `REDIS_PASSWORD`, gere uma senha com `openssl rand -hex 24` e salve em `REDIS_PASSWORD`. Se já existe, preserve-a. `REDIS_URL` e `DATABASE_URL` internas são montadas pelo Compose; não copie os endereços localhost/portas do desenvolvimento.
@@ -92,6 +92,8 @@ Preserve `POSTGRES_*`, `SESSION_SECRET`, `SESSION_COOKIE_NAME`, `SENSITIVE_DATA_
 Não copie `FFMPEG_PATH` do Windows. A imagem do worker instala FFmpeg no Linux. `TRUST_PROXY_IP_HEADER` pode ficar vazio até conferir a configuração de proxy da VPS. Não preencher `x-real-ip` por suposição; o proxy precisa remover/substituir o cabeçalho do cliente para que o IP registrado seja confiável.
 
 ## Aplicar depois que o código novo estiver na VPS
+
+O guia atualizado é `docs/vps-update-2026-12-02.md`: inclui acesso administrativo e o script de backup/build/migration/recriação. `--check` apenas confere; sem essa opção o script aplica a atualização. Identificação jurídica ausente não interrompe a execução atual.
 
 Alterar somente o `.env` não instala o assistente e os documentos novos. As alterações locais precisam primeiro estar publicadas/disponíveis no checkout da VPS. Nenhum commit/push/deploy foi feito nesta configuração.
 

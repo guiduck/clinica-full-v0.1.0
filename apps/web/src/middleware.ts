@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { sessionCookieName } from "@/lib/auth/constants";
 
-const publicRoutes = ["/", "/login", "/criar-conta", "/recuperar-senha", "/termos", "/privacidade"];
+const publicRoutes = ["/", "/login", "/admin/login", "/criar-conta", "/recuperar-senha", "/termos", "/privacidade"];
 const authRoutes = ["/login", "/criar-conta"];
 
 function isPublicRoute(pathname: string) {
@@ -16,7 +16,7 @@ export function middleware(request: NextRequest) {
 
   if (!hasSessionCookie && !isPublicRoute(pathname) && !pathname.startsWith("/api")) {
     const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
+    loginUrl.pathname = pathname.startsWith("/admin") ? "/admin/login" : "/login";
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }

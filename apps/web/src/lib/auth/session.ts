@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { sessionCookieName } from "@/lib/auth/constants";
 import type { UserDTO } from "@/types/api";
+import { isAdminIdentity } from "@/lib/auth/admin-policy";
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 const isSecureCookie = (process.env.NEXT_PUBLIC_APP_URL || "").startsWith("https://");
@@ -86,6 +87,7 @@ export async function getCurrentUser(): Promise<UserDTO | null> {
   return {
     id: session.user.id,
     name: session.user.name,
-    email: session.user.email
+    email: session.user.email,
+    isAdmin: isAdminIdentity(session.user)
   };
 }

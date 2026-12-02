@@ -80,10 +80,10 @@ export async function processAssistantJob(id: string) {
           let message = inbound.body;
           let transcription = "";
           if (inbound.mediaUrl) {
-            transcription = await transcribeAssistantAudio(await convertAssistantAudio(await downloadAssistantAudio(inbound.mediaUrl)));
+            transcription = await transcribeAssistantAudio(await convertAssistantAudio(await downloadAssistantAudio(inbound.mediaUrl)), { userId: assistant.userId, sourceRef: job.id });
             message = [inbound.body, transcription].filter(Boolean).join("\n");
           }
-          state.fields = await extractAssistantFields(state.operation, message, state.fields);
+          state.fields = await extractAssistantFields(state.operation, message, state.fields, { userId: assistant.userId, sourceRef: job.id });
           state.confirmationCode = undefined; state.summary = undefined;
           const parsed = parseAssistantDraft(state.operation, state.fields);
           const transcriptPrefix = transcription ? `Entendi do áudio: “${transcription.slice(0, 450)}”\n\n` : "";

@@ -17,6 +17,7 @@ export type AppShellView = Readonly<{
 export type AppShellProps = Readonly<{
   children: React.ReactNode;
   userName: string;
+  isAdmin?: boolean;
   shell: AppShellView;
   appointmentPatients: ReadonlyArray<{
     id: string;

@@ -1,5 +1,13 @@
 # Overview do Projeto e Plano de MVP
 
+## Administração e observabilidade — complemento de 2026-12-02
+
+O operador possui um painel separado em `/admin`, com autorização server-side por papel persistido ou e-mail verificado na lista `ADMIN_EMAILS`. Login local `/admin/login` depende de `ADMIN_USERNAME`/`ADMIN_PASSWORD`, sem senha padrão embutida, usando sessão normal e limitação durável de tentativas. Cadastro público não concede privilégios. A lista autorizada pelo operador tem dois e-mails; os demais clientes continuam isolados.
+
+PostgreSQL guarda verificações de serviços, heartbeat do worker (filas/FFmpeg) e tentativas de IA. Sondagens manuais são de leitura e não executam inferência/envio; e-mail e Google indicam apenas configuração. Resultados antigos ou indisponíveis não viram sucesso/zero. Antes de cada request OpenAI, um `AiUsageEvent` independente da transação de negócio registra origem/operação/modelo/proprietário; após a chamada recebe consumo, latência, códigos seguros e estimativa USD com snapshot da tarifa/base. Nenhum prompt, áudio, transcrição ou dado de paciente entra no livro. Custos desconhecidos permanecem nulos; não há importação retroativa da fatura.
+
+A identidade jurídica incompleta é um aviso administrativo e público, sem bloquear homologação técnica ou deploy. Migrations aditivas `20261202000100_admin_observability` e `20261202000200_verified_admin_identity`; esta separa prova real de posse do e-mail dos flags de cadastro liberado para testes. Implantação preserva o ambiente original e a chave clínica. Detalhes e limitações em `docs/admin-observability.md`.
+
 ## Onboarding e operação — complemento de 2026-12-02
 
 O assistente possui modal guiado (entender, número/consentimento, enviar/verificar) com prova de posse única por profissional e confirmação consultada no servidor. Expiração é baseada no prazo retornado pelo backend; nenhuma navegação manual simula sucesso. Sandbox é bloqueado no ambiente de produção. Falhas de ações registram apenas referência/código seguro.

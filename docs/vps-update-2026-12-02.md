@@ -21,7 +21,19 @@ Salvar com Ctrl+O, Enter; sair com Ctrl+X. Substituir linhas existentes em vez d
 
 ## Configuração a conferir
 
-Banco, Redis, sessão, R2, e-mail, dados jurídicos e chave clínica devem manter os valores já configurados. OpenAI já foi confirmada presente nos dois containers em novembro. Não rotacionar `SENSITIVE_DATA_ENCRYPTION_KEY`.
+Banco, Redis, sessão, R2, e-mail e chave clínica devem manter os valores já configurados. OpenAI já foi confirmada presente nos dois containers. Não rotacionar `SENSITIVE_DATA_ENCRYPTION_KEY`.
+
+O teste executado pelo usuário parou na pré-validação jurídica; não chegou a reconstruir/recriar os containers. Esta revisão corrige esse bloqueio: identificação jurídica ausente gera **AVISO**, sem impedir testes ou atualização. Não é preciso inventar CPF/CNPJ ou constituir empresa para executar a homologação técnica.
+
+Adicionar ao `.env` existente, substituindo linhas repetidas se houver:
+
+```dotenv
+ADMIN_USERNAME="admin"
+ADMIN_PASSWORD="admin123"
+ADMIN_EMAILS="guiduck02@gmail.com,fullclinica@gmail.com"
+```
+
+Essas são as credenciais de teste solicitadas. O login fica em `/admin/login`; o painel, em `/admin`. Senha vazia desativa o login administrativo por usuário. A senha não tem valor padrão no código. Os dois e-mails só recebem acesso após autenticação e verificação da conta; podem usar o Google já configurado. Os demais usuários não acessam o painel. O admin local utiliza internamente `admin@ia-prova.local`, sem depender de entrega de e-mail para esse endereço. O painel avisa sobre a senha de demonstração e os dados jurídicos pendentes.
 
 Este é o bloco público dos modelos aprovados e do remetente próprio; não contém Auth Token nem API Key:
 
@@ -43,7 +55,7 @@ OPENAI_TRANSCRIPTION_MODEL="gpt-transcribe"
 
 Preservar `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` e `OPENAI_API_KEY` privados existentes. Os SIDs públicos acima correspondem aos sete templates consultados como approved nesta conta; uma conta Twilio diferente exige seus próprios SIDs.
 
-A captura de dezembro ainda tinha nome jurídico de exemplo. Preencher `LEGAL_OPERATOR_NAME`, `LEGAL_OPERATOR_DOCUMENT` (CPF/CNPJ do responsável) e `LEGAL_PRIVACY_EMAIL` com os dados reais do responsável pelo aplicativo. O diagnóstico agora distingue placeholders óbvios de dados preenchidos; não confundir isso com validação jurídica. O Auth Token apareceu completo em uma captura: foi recomendada rotação no console e atualização desse mesmo `.env` antes de recriar web/worker, sem compartilhar o segredo.
+`LEGAL_OPERATOR_NAME`, `LEGAL_OPERATOR_DOCUMENT` e `LEGAL_PRIVACY_EMAIL` podem ficar vazios durante os testes. O painel administrativo e as páginas públicas indicam a identificação pendente; isso não causa erro técnico nem bloqueia deploy. Preencher com os dados reais quando forem definidos (o responsável pode informar CPF; CNPJ não é obrigatório pelo aplicativo). O diagnóstico de configuração não certifica conformidade jurídica. O Auth Token apareceu completo em uma captura: foi recomendada rotação no console e atualização desse mesmo `.env` antes de recriar web/worker, sem compartilhar o segredo.
 
 No console Twilio, salvar/atualizar o próprio remetente depois de preencher incoming webhook e status callback com a URL acima, método POST. A captura mostrou os campos preenchidos, mas uma consulta posterior ainda retornou URLs vazias; conferir que a alteração foi salva. A troca do `.env` e o salvamento no console são configurações independentes.
 
@@ -53,8 +65,9 @@ A revisão desta rodada permanece local até estes comandos serem executados. No
 
 ```bash
 git status --short
-git add apps/web deploy docs
-git commit -m "fix: production packaging and guided WhatsApp onboarding"
+git add .gitignore apps/web deploy docs
+git diff --cached --stat
+git commit -m "feat: admin health and AI usage monitoring"
 git push origin master
 ```
 
@@ -93,7 +106,7 @@ Conferir o arquivo que será aplicado, sem fazer build/deploy:
 bash deploy/update-vps.sh --check
 ```
 
-Corrigir as linhas indicadas como PENDENTE antes de prosseguir. O script compara também usuário/senha/nome do PostgreSQL e chave clínica com os containers existentes e recusa mudanças nesses valores. Não inventa credenciais, não imprime valores, não recria `.env` ausente e não altera a chave clínica. Se houver divergência, recuperar o valor original em vez de gerar outro.
+Corrigir as linhas indicadas como PENDENTE antes de prosseguir. **AVISO jurídico não interrompe a atualização.** O script compara também usuário/senha/nome do PostgreSQL e chave clínica com os containers existentes e recusa mudanças nesses valores. Não inventa credenciais, não imprime valores, não recria `.env` ausente e não altera a chave clínica. Se houver divergência, recuperar o valor original em vez de gerar outro. `--check` apenas confere: não reconstrói nem reinicia nenhum serviço.
 
 Aplicar:
 
@@ -101,7 +114,7 @@ Aplicar:
 bash deploy/update-vps.sh
 ```
 
-O script usa o `.env` confirmado, valida configuração, cria backup privado do ambiente e PostgreSQL, confere o dump, compila as imagens uma por vez e só então recria os serviços. Se o build falhar, o app que já estava executando permanece no lugar. O build do web agora converte uma imagem com Sharp no runner final; se libvips faltar, a compilação é interrompida antes da troca do web. Não há migration nova nesta rodada.
+O script usa o `.env` confirmado, valida configuração, cria backup privado do ambiente e PostgreSQL, confere o dump, compila as imagens uma por vez e só então recria os serviços. Se o build falhar, o app que já estava executando permanece no lugar. O build do web converte uma imagem com Sharp no runner final; se libvips faltar, a compilação é interrompida antes da troca do web. **Há duas migrations aditivas novas: `20261202000100_admin_observability` e `20261202000200_verified_admin_identity` (14 no total)**; o serviço migrate aplica automaticamente antes de web/worker. Criam papel administrativo, livro de uso de IA, verificações/heartbeat, limite de tentativas e comprovação de posse do e-mail, sem remover registros existentes. Contas Google já vinculadas preservam a comprovação; cadastro com verificação desativada não concede acesso administrativo por e-mail.
 
 Backups ficam em `/root/backups/clinica-full/<timestamp>/` para o usuário root. O script nunca executa `down -v`, remove volumes ou limpa filas. Se falhar depois de aplicar migrations em uma atualização futura, não restaurar automaticamente um dump nem fazer rollback parcial: conferir o erro e os backups primeiro.
 
@@ -113,6 +126,8 @@ Ao final ele mostra estado dos serviços, consulta health e repete o diagnóstic
 2. Em `/configuracoes?tab=mensagens`, abrir o novo modal e seguir Entender → Seu número → Enviar e verificar. Só o terapeuta que deseja usar o assistente precisa vincular seu telefone uma vez; o paciente não realiza esse fluxo.
 3. Depois da confirmação real, enviar MENU e testar texto/áudio, correção, cancelamento e código de confirmação, conforme `docs/whatsapp-production-pilot.md`.
 4. Programar um template novo somente para telefone de teste controlado com consentimento. Falhas antigas não são reenviadas automaticamente.
+5. Abrir `/admin/login`, entrar com a credencial configurada e usar **Atualizar verificações**. Conferir histórico, worker recente/FFmpeg, filas e acesso aos provedores. As sondagens não enviam mensagens, não escrevem no R2 e não fazem inferência paga. E-mail e Google mostram configuração, sem alegar comprovação de entrega/login.
+6. Após testar texto/áudio pelo WhatsApp, conferir eventos de extração/transcrição e origem no painel. A estimativa USD usa consumo informado ou duração WAV identificada como estimada. Ausência de consumo/preço fica **Sem estimativa**, nunca custo zero inventado. O histórico começa após esta atualização e não reconstrói a fatura passada da OpenAI.
 
 Se continuar falhando, reproduzir e coletar:
 

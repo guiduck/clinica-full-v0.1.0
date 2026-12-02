@@ -7,6 +7,7 @@ import {
   LogOut,
   RotateCcw,
   Settings,
+  ShieldCheck,
 } from "lucide-react";
 import { logoutFromClient } from "@/actions/auth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -27,7 +28,7 @@ import {
 import { ONBOARDING_ADVANCE } from "@/constants/onboarding-tour";
 import { useOnboardingTourActions } from "@/hooks/onboarding/use-onboarding-tour-actions";
 
-export function UserMenu({ userName }: { userName: string }) {
+export function UserMenu({ userName, isAdmin = false }: { userName: string; isAdmin?: boolean }) {
   const router = useRouter();
   const tourActive = useOnboardingTourStore((state) => state.open);
   const userMenuOpen = useOnboardingTourStore((state) => state.userMenuOpen);
@@ -92,6 +93,7 @@ export function UserMenu({ userName }: { userName: string }) {
       >
         <DropdownMenuLabel>Minha conta</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {isAdmin && <DropdownMenuItem asChild><Link href="/admin"><ShieldCheck aria-hidden="true" className="mr-2 size-4" />Administração</Link></DropdownMenuItem>}
         <DropdownMenuItem asChild>
           <Link
             id="tour-open-settings"

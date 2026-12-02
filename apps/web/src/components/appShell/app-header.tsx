@@ -9,10 +9,11 @@ import { UserMenu } from "./user-menu";
 
 export type AppHeaderProps = Readonly<{
   userName: string;
+  isAdmin?: boolean;
   shell: AppShellView;
 }>;
 
-export function AppHeader({ userName, shell }: AppHeaderProps) {
+export function AppHeader({ userName, shell, isAdmin = false }: AppHeaderProps) {
   const { openNavigation } = useOnboardingTourActions();
 
   return (
@@ -29,7 +30,7 @@ export function AppHeader({ userName, shell }: AppHeaderProps) {
       </Button>
       <div className="ml-auto flex items-center gap-1 lg:gap-2">
         <NotificationMenu shell={shell} />
-        <UserMenu userName={userName} />
+        <UserMenu userName={userName} isAdmin={isAdmin} />
       </div>
     </header>
   );
