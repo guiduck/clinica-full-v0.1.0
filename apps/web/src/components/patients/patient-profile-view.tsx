@@ -29,7 +29,6 @@ import { AppointmentStatusBadge } from "@/components/appointmentStatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { useDiscardConfirmation } from "@/hooks/use-discard-confirmation";
 import { formatBrazilianDate, formatStatusLabel, formatTime24 } from "@/utils/formatters";
 import {
@@ -39,6 +38,10 @@ import {
 import type { FinanceEntryView } from "@/types/finance";
 import type { AnamneseDraft } from "@/utils/validators/clinical-drafts";
 import type { PatientDocumentView } from "@/types/documents";
+import type { ClinicalWorkspaceView } from "@/types/clinical-ai";
+import type { PatientGeneralNotesView } from "@/types/patient-general-notes";
+import { ClinicalWorkspace, ClinicalFollowupCard } from "@/components/clinicalWorkspace";
+import { PatientGeneralNotes } from "@/components/patientGeneralNotes";
 
 type AppointmentView = { id: string; startsAt: string; endsAt: string; status: string; type: string };
 type PatientView = {
@@ -51,18 +54,20 @@ type PatientView = {
   financeEntries?: FinanceEntryView[];
   appointments: AppointmentView[];
 };
-type Tab = "geral" | "anamnese" | "agenda" | "prontuario" | "financeiro" | "documentos";
-type ClinicalRecordView = { anamnesis: AnamneseDraft; evolutions: Array<{ id: string; appointmentId: string | null; occurredAt: string; mood: number; free: string; subjective: string; objective: string; assessment: string; plan: string }> };
+type Tab = "geral" | "anamnese" | "agenda" | "prontuario" | "financeiro" | "documentos" | "sessoes";
+type ClinicalRecordView = { anamnesis: AnamneseDraft; evolutions: Array<{ id: string; appointmentId: string | null; occurredAt: string; mood: number | null; revision?: number; free: string; subjective: string; objective: string; assessment: string; plan: string }> };
 const tabs: { key: Tab; label: string }[] = [
   { key: "geral", label: "Geral" }, { key: "anamnese", label: "Anamnese" },
   { key: "agenda", label: "Agenda" }, { key: "prontuario", label: "Prontuário" },
   { key: "financeiro", label: "Financeiro" }, { key: "documentos", label: "Documentos" },
+  { key: "sessoes", label: "Transcrições e IA" },
 ];
-const unavailable = { key: "patients.profile-save", mode: "unavailable", title: "Salvamento ainda não disponível", message: "Você pode preencher e revisar este fluxo completo. O conteúdo clínico e documental não será persistido até a liberação do service seguro correspondente.", affectedAction: "save" } as const;
-const whatsappUnavailable = { key: "patients.profile-whatsapp", mode: "unavailable", title: "WhatsApp ainda não conectado", message: "O envio manual será habilitado quando o service de mensagens estiver disponível. Nenhuma mensagem foi enviada.", affectedAction: "send" } as const;
+const unavailable = { key: "patients.profile-save", mode: "unavailable", title: "Edição cadastral indisponível neste atalho", message: "A alteração dos dados cadastrais ainda não está disponível neste atalho. Queixa, notas, prontuário e documentos possuem seus próprios controles de salvamento.", affectedAction: "save" } as const;
+const whatsappUnavailable = { key: "patients.profile-whatsapp", mode: "unavailable", title: "Envios pelo WhatsApp", message: "Use a página Mensagens para acompanhar conversas e programar envios pelo número do aplicativo. Este atalho não envia mensagens.", affectedAction: "send" } as const;
+const archiveUnavailable = { ...unavailable, key: "patients.profile-archive", title: "Arquivamento indisponível", message: "O arquivamento do paciente ainda não está disponível neste atalho. Nenhum cadastro foi alterado." } as const;
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
 
-export function PatientProfileView({ patient, clinicalRecord = { anamnesis: {}, evolutions: [] }, initialTab = "geral", documents = [], storageReady = false }: { patient: PatientView; clinicalRecord?: ClinicalRecordView; initialTab?: Tab; documents?: PatientDocumentView[]; storageReady?: boolean }) {
+export function PatientProfileView({ patient, clinicalRecord = { anamnesis: {}, evolutions: [] }, initialTab = "geral", documents = [], storageReady = false, clinicalWorkspace, generalNotes, initialAppointmentId }: { patient: PatientView; clinicalRecord?: ClinicalRecordView; initialTab?: Tab; documents?: PatientDocumentView[]; storageReady?: boolean; clinicalWorkspace?: ClinicalWorkspaceView; generalNotes?: PatientGeneralNotesView; initialAppointmentId?: string }) {
   const router = useRouter();
   const [tab, setTab] = React.useState<Tab>(initialTab);
   const [hasUnsavedDraft, setHasUnsavedDraft] = React.useState(false);
@@ -82,23 +87,24 @@ export function PatientProfileView({ patient, clinicalRecord = { anamnesis: {}, 
       <Link href="/pacientes" onClick={(event) => { if (hasUnsavedDraft) { event.preventDefault(); discard.requestDiscard(() => router.push("/pacientes")); } }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />Pacientes</Link>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4"><Avatar className="size-14"><AvatarFallback className="bg-brand-soft text-lg font-semibold text-primary">{initials(patient.name)}</AvatarFallback></Avatar><div><div className="flex items-center gap-2"><h1 className="text-3xl font-bold">{patient.name}</h1><Badge tone={patient.status === "ativo" ? "success" : "muted"}>{formatStatusLabel(patient.status)}</Badge></div></div></div>
-        <div className="flex gap-2"><CapabilityNotice descriptor={whatsappUnavailable} trigger={<Button variant="outline"><MessageCircle className="size-4" />WhatsApp</Button>} /><CapabilityNotice descriptor={unavailable} trigger={<Button variant="outline"><Trash2 className="size-4" />Arquivar</Button>} /></div>
+        <div className="flex gap-2"><CapabilityNotice descriptor={whatsappUnavailable} trigger={<Button variant="outline"><MessageCircle className="size-4" />WhatsApp</Button>} /><CapabilityNotice descriptor={archiveUnavailable} trigger={<Button variant="outline"><Trash2 className="size-4" />Arquivar</Button>} /></div>
       </header>
       <Tabs value={tab} onValueChange={selectTab}>
         <TabsList className="max-w-full justify-start overflow-x-auto">{tabs.map((item) => <TabsTrigger key={item.key} value={item.key}>{item.label}</TabsTrigger>)}</TabsList>
-        <TabsContent value="geral"><GeneralTab patient={patient} onDirtyChange={handleDirtyChange} /></TabsContent>
+        <TabsContent value="geral"><div className="space-y-6">{clinicalWorkspace && <ClinicalFollowupCard patientId={patient.id} view={clinicalWorkspace} onOpen={() => selectTab("sessoes")} />}<GeneralTab patient={patient} generalNotes={generalNotes} onDirtyChange={handleDirtyChange} /></div></TabsContent>
         <TabsContent value="anamnese"><PatientAnamneseTab patientId={patient.id} initialDraft={clinicalRecord.anamnesis} onDirtyChange={handleDirtyChange} /></TabsContent>
         <TabsContent value="agenda"><AgendaTab patient={patient} /></TabsContent>
         <TabsContent value="prontuario"><PatientClinicalRecordTab patientId={patient.id} appointments={patient.appointments} initialEvolutions={clinicalRecord.evolutions} onDirtyChange={handleDirtyChange} /></TabsContent>
         <TabsContent value="financeiro"><FinanceTab patient={patient} /></TabsContent>
         <TabsContent value="documentos"><PatientDocumentsTab patientId={patient.id} patientName={patient.name} documents={documents} storageReady={storageReady} onDirtyChange={handleDirtyChange} /></TabsContent>
+        <TabsContent value="sessoes">{clinicalWorkspace && <ClinicalWorkspace patientId={patient.id} initialView={clinicalWorkspace} initialAppointmentId={initialAppointmentId} onDirtyChange={handleDirtyChange} />}</TabsContent>
       </Tabs>
       <DiscardConfirmation open={discard.open} onCancel={discard.cancelDiscard} onConfirm={discard.confirmDiscard} />
     </div>
   );
 }
 
-function GeneralTab({ patient, onDirtyChange }: { patient: PatientView; onDirtyChange?: (dirty: boolean) => void }) {
+function GeneralTab({ patient, generalNotes, onDirtyChange }: { patient: PatientView; generalNotes?: PatientGeneralNotesView; onDirtyChange?: (dirty: boolean) => void }) {
   const address = [
     [patient.addressStreet, patient.addressNumber].filter(Boolean).join(", "),
     patient.addressComplement,
@@ -106,22 +112,13 @@ function GeneralTab({ patient, onDirtyChange }: { patient: PatientView; onDirtyC
     patient.addressZipCode,
   ].filter(Boolean).join(" · ");
   const emergencyContact = [patient.emergencyContactName, patient.emergencyContactRelationship, patient.emergencyContactPhone].filter(Boolean).join(" · ");
-  const initialComplaint = patient.notes ?? "";
-  const [complaint, setComplaint] = React.useState(initialComplaint);
-  const [internalNotes, setInternalNotes] = React.useState("");
-  const dirty = complaint !== initialComplaint || internalNotes.trim().length > 0;
-  React.useEffect(() => {
-    onDirtyChange?.(dirty);
-    return () => onDirtyChange?.(false);
-  }, [dirty, onDirtyChange]);
   return <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
     <div className="space-y-6">
       <Card className="p-6"><div className="mb-5 flex justify-between"><h2 className="font-semibold">Contato, identificação e endereço</h2><CapabilityNotice descriptor={unavailable} trigger={<Button variant="ghost" size="icon" aria-label="Editar paciente"><Edit3 className="size-4" /></Button>} /></div><div className="grid gap-6 sm:grid-cols-2"><div className="space-y-4"><Info icon={Mail} label="E-mail" value={patient.email ?? "Não informado"} /><Info icon={Phone} label="Telefone" value={patient.phone} /><Info icon={FileText} label="CPF" value={patient.cpf ?? "Não informado"} /><Info icon={Calendar} label="Nascimento" value={patient.birthDate ? formatBrazilianDate(patient.birthDate) : "Não informado"} /></div><div className="space-y-4"><Info icon={MapPin} label="Endereço" value={address || "Nenhum endereço cadastrado."} /><Info icon={Phone} label="Contato de emergência" value={emergencyContact || "Não informado"} /></div></div></Card>
-      <Card className="p-6"><h2 className="mb-3 font-semibold">Queixa principal</h2><Textarea aria-label="Queixa principal" value={complaint} onChange={(event) => setComplaint(event.target.value)} placeholder="Motivo da busca..." /><p className="mt-2 text-xs text-muted-foreground">As alterações clínicas não são salvas nesta etapa.</p></Card>
+      {generalNotes && <PatientGeneralNotes patientId={patient.id} initialValue={generalNotes} onDirtyChange={onDirtyChange} />}
     </div>
     <div className="space-y-6">
       <Card className="p-6"><h2 className="mb-5 font-semibold">Comunicação</h2><Consent label="WhatsApp" granted={patient.whatsappConsent} /><Consent label="E-mail" granted={patient.emailConsent} /><div className="mt-5 border-t pt-4 text-sm"><span className="text-muted-foreground">Convênio:</span> Particular</div></Card>
-      <Card className="p-6"><h2 className="mb-3 font-semibold">Notas internas</h2><Textarea aria-label="Notas internas" value={internalNotes} onChange={(event) => setInternalNotes(event.target.value)} placeholder="Observações importantes..." /></Card>
     </div>
   </div>;
 }
@@ -139,11 +136,11 @@ function AgendaTab({ patient }: { patient: PatientView }) {
       </div>
       <Button onClick={() => openAppointmentComposer({ patientId: patient.id })}><Plus className="size-4" />Agendar sessão</Button>
     </header>
-    <AppointmentList title="Próximas sessões" items={upcoming} empty="Nenhuma sessão futura." />
-    <AppointmentList title="Sessões anteriores" items={past} empty="Nenhuma sessão anterior." />
+    <AppointmentList patientId={patient.id} title="Próximas sessões" items={upcoming} empty="Nenhuma sessão futura." />
+    <AppointmentList patientId={patient.id} title="Sessões anteriores" items={past} empty="Nenhuma sessão anterior." />
   </section>;
 }
-function AppointmentList({ title, items, empty }: { title: string; items: AppointmentView[]; empty: string }) { return <Card className="p-6"><h2 className="mb-4 font-semibold">{title}</h2>{items.length ? <ul className="divide-y">{items.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-3"><div><p className="font-medium">{formatBrazilianDate(item.startsAt)} · {formatTime24(item.startsAt)}–{formatTime24(item.endsAt)}</p><p className="text-xs text-muted-foreground">{item.type}</p></div><AppointmentStatusBadge status={item.status} /></li>)}</ul> : <p className="py-6 text-sm text-muted-foreground">{empty}</p>}</Card>; }
+function AppointmentList({ patientId, title, items, empty }: { patientId: string; title: string; items: AppointmentView[]; empty: string }) { return <Card className="p-6"><h2 className="mb-4 font-semibold">{title}</h2>{items.length ? <ul className="divide-y">{items.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-3"><div><p className="font-medium">{formatBrazilianDate(item.startsAt)} · {formatTime24(item.startsAt)}–{formatTime24(item.endsAt)}</p><p className="text-xs text-muted-foreground">{item.type}</p></div><div className="flex flex-wrap items-center gap-3"><AppointmentStatusBadge status={item.status} /><Button asChild variant="outline" size="sm"><Link href={`/pacientes/${patientId}?tab=sessoes&appointmentId=${item.id}`}>Transcrição e resumo</Link></Button></div></li>)}</ul> : <p className="py-6 text-sm text-muted-foreground">{empty}</p>}</Card>; }
 
 function FinanceTab({ patient }: { patient: PatientView }) {
   const value = patient.defaultSessionPriceCents ? (patient.defaultSessionPriceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "R$ 0,00";
@@ -163,5 +160,5 @@ function FinanceTab({ patient }: { patient: PatientView }) {
 }
 
 function Info({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) { return <div className="flex gap-3"><Icon className="mt-0.5 size-4 text-muted-foreground" /><div><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm">{value}</p></div></div>; }
-function Consent({ label, granted }: { label: string; granted: boolean }) { return <div className="mb-4 flex items-center justify-between"><span className="flex items-center gap-2 text-sm">{granted ? <CheckCircle2 className="size-4 text-success" /> : <ShieldCheck className="size-4 text-muted-foreground" />}{label}</span><span className="text-xs">{granted ? "Revogar" : "Não autorizado"}</span></div>; }
+function Consent({ label, granted }: { label: string; granted: boolean }) { return <div className="mb-4 flex items-center justify-between"><span className="flex items-center gap-2 text-sm">{granted ? <CheckCircle2 className="size-4 text-success" /> : <ShieldCheck className="size-4 text-muted-foreground" />}{label}</span><span className="text-xs">{granted ? "Autorizado" : "Não autorizado"}</span></div>; }
 function Metric({ label, value }: { label: string; value: string }) { return <Card className="p-5"><p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-bold tabular-nums text-income">{value}</p></Card>; }

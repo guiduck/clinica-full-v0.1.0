@@ -5,12 +5,14 @@ import { getPatient } from "@/services/patients/patients";
 import { getClinicalRecord } from "@/services/clinical/clinical-records";
 import { listPatientDocuments } from "@/services/documents/patient-documents";
 import { isDocumentStorageConfigured } from "@/services/storage/r2-storage";
+import { getClinicalWorkspace } from "@/services/clinical-ai/workspace";
+import { getPatientGeneralNotes } from "@/services/clinical/patient-general-notes";
 
 type Props = {
   params: Promise<{
     patientId: string;
   }>;
-  searchParams?: Promise<{ tab?: string }>;
+  searchParams?: Promise<{ tab?: string; appointmentId?: string }>;
 };
 
 export default async function PatientDetailPage({ params, searchParams }: Props) {
@@ -21,13 +23,15 @@ export default async function PatientDetailPage({ params, searchParams }: Props)
   if (!patient) {
     notFound();
   }
-  const [clinicalRecord, documents] = await Promise.all([
+  const query = await searchParams;
+  const [clinicalRecord, documents, clinicalWorkspace, generalNotes] = await Promise.all([
     getClinicalRecord(user.id, patientId),
     listPatientDocuments(user.id, patientId),
+    getClinicalWorkspace(user.id, patientId, query?.appointmentId),
+    getPatientGeneralNotes(user.id, patientId),
   ]);
 
-  const query = await searchParams;
-  const allowed = ["geral", "anamnese", "agenda", "prontuario", "financeiro", "documentos"] as const;
+  const allowed = ["geral", "anamnese", "agenda", "prontuario", "financeiro", "documentos", "sessoes"] as const;
   const initialTab = allowed.includes(query?.tab as (typeof allowed)[number])
     ? (query?.tab as (typeof allowed)[number])
     : "geral";
@@ -75,5 +79,5 @@ export default async function PatientDetailPage({ params, searchParams }: Props)
       status: appointment.status,
       type: appointment.type,
     })),
-  }} clinicalRecord={clinicalRecord} initialTab={initialTab} documents={documents} storageReady={isDocumentStorageConfigured()} />;
+  }} clinicalRecord={clinicalRecord} initialTab={initialTab} documents={documents} storageReady={isDocumentStorageConfigured()} clinicalWorkspace={clinicalWorkspace} generalNotes={generalNotes} initialAppointmentId={query?.appointmentId} />;
 }

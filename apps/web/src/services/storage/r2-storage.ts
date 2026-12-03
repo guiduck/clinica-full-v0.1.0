@@ -29,9 +29,10 @@ function connection() {
 export function createStorageKey(input: {
   userId: string;
   patientId?: string;
-  kind: "documents" | "images";
-  extension: "pdf" | "png" | "jpg";
+  kind: "documents" | "images" | "audio";
+  extension: "pdf" | "png" | "jpg" | "bin";
 }) {
+  if ((input.kind === "audio") !== (input.extension === "bin")) throw new DomainError("VALIDATION", "Formato de arquivo privado inválido.");
   const prefix = isLocalDocumentStorage() ? "clinica-full" : getR2Config()?.prefix ?? "clinica-full";
   const parts = [input.userId, input.patientId].filter((value) => value !== undefined);
   if (parts.some((part) => !/^[a-zA-Z0-9_-]+$/.test(part!))) {
@@ -41,7 +42,7 @@ export function createStorageKey(input: {
 }
 
 function assertOwnedKey(key: string, userId: string, prefix: string) {
-  const isOwned = ["documents", "images"].some((kind) => key.startsWith(`${prefix}/${kind}/${userId}/`));
+  const isOwned = ["documents", "images", "audio"].some((kind) => key.startsWith(`${prefix}/${kind}/${userId}/`));
   if (!isOwned || key.split("/").some((part) => part === ".." || part === ".") || key.includes("\\")) {
     throw new DomainError("NOT_FOUND", "Arquivo não encontrado.");
   }

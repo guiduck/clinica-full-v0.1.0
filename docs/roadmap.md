@@ -1,5 +1,25 @@
 # Roadmap
 
+## Vínculo brasileiro diagnosticado — 2026-12-03
+
+Status: `causa remota identificada e comparação local corrigida; salvar callback/publicar ainda pendentes`.
+
+Mensagem relatada recebida pela Twilio, sender ONLINE e callbacks ainda vazios. ID do remetente chegou sem nono dígito; alias móvel corrigido no vínculo/comandos/worker, mantendo posse por código, isolamento entre contas e endereço do provedor. Modal explica o destino internacional. 31 testes, lint/typecheck e smoke PostgreSQL com concorrência aprovados. Sem migration ou segredo novo; nenhum envio ou mutação remota pelo agente. Seguir `docs/whatsapp-production-pilot.md` e publicar antes de gerar novo código.
+
+
+## Transcrições e sínteses do acompanhamento — 2026-12-02
+
+Status: `implementado e validado localmente; publicação, inferência real e piloto na VPS pendentes`.
+
+- Espaço por sessão no paciente, com links durante/depois do atendimento; texto manual e importação TXT/VTT/SRT não exigem Google conectado ou plano pago. Conta Meet comum não fornece a transcrição nativa; ajuda em `/ajuda/transcricoes` explica obtenção autorizada e alternativas locais.
+- Áudio autorizado de até 25 MB/90 min usa fila própria, armazenamento privado cifrado e conversão integral FFmpeg/FFprobe; resultado fica como rascunho até correção e salvamento explícito. Sem gravação automática do Meet, corte silencioso ou reenvio pago automático após resultado incerto.
+- Resumos por sessão e síntese longitudinal têm fontes/versionamento, aprovação humana, preservação de versões revisadas e indicação de fontes alteradas. Não geram diagnóstico nem preenchem evolução automaticamente. Autorizações por paciente separadas para guardar texto e enviar fontes à IA; revogação cancela pendências.
+- Queixa/notas agora persistem cifradas com conflito de edição detectado. Humor pode ser não informado, SOAP completo fica visível e evoluções ganham versões. Quatro agentes simularam perspectivas de marketing, design, terapeuta holístico e psicólogo; não representam validação clínica ou jurídica profissional.
+- Migration `20261202000300_clinical_session_ai` aplicada localmente (15 no total). Admin distingue `clinical_audio` e `clinical_summary`, filas novas e custo estimado. Compose entrega R2 ao worker, sem nova chave obrigatória.
+- Gates locais: lint/typecheck, Compose, quatro testes Python, 477 cenários exercitados no conjunto (falhas antigas corrigidas e rechecadas por arquivo), smoke PostgreSQL, FFmpeg/FFprobe, imagens Linux/Sharp e ações HTTP/Playwright desktop/mobile aprovados. Inferência simulada, nenhum dado real enviado; fixtures isoladas removidas. Evidência detalhada em `docs/handoff.md`.
+- Arquitetura/uso: `docs/clinical-transcriptions-and-ai.md`; revisão: `docs/product-clinical-review-2026-12-02.md`. Próximo item é homologação real, restauração e retenção, conforme `docs/next-spec-production-homologation.md`.
+
+
 ## Administração, saúde e custos de IA — 2026-12-02
 
 Status: `implementado e validado localmente; publicação e piloto reais pendentes`.

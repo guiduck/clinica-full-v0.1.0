@@ -10,10 +10,12 @@ export function QueueSummary({ queue }: { queue: AdminHealthView["queue"] }) {
     { label: "Assistente pendente", value: queue.assistantPending, warning: false },
     { label: "Assistente com falha", value: queue.assistantFailed, warning: true },
     { label: "Respostas com entrega incerta", value: queue.assistantUncertain, warning: true },
+    { label: "Áudio e resumos pendentes", value: queue.clinicalPending ?? null, warning: false },
+    { label: "Áudio e resumos com falha", value: queue.clinicalFailed ?? null, warning: true },
   ];
   return <section aria-labelledby="admin-queues-title" className="space-y-3">
     <h2 id="admin-queues-title" className="text-xl font-semibold">Filas de processamento</h2>
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-5">{metrics.map((metric) => <Card key={metric.label} className="min-w-0 p-4"><p className="text-sm text-muted-foreground">{metric.label}</p><p className={`mt-2 text-2xl font-semibold tabular-nums ${metric.warning && metric.value > 0 ? "text-warning" : "text-foreground"}`}>{adminNumber(metric.value)}</p></Card>)}</div>
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">{metrics.map((metric) => <Card key={metric.label} className="min-w-0 p-4"><p className="text-sm text-muted-foreground">{metric.label}</p><p className={`mt-2 text-2xl font-semibold tabular-nums ${metric.warning && typeof metric.value === "number" && metric.value > 0 ? "text-warning" : "text-foreground"}`}>{adminNumber(metric.value)}</p></Card>)}</div>
     <p className="text-xs text-muted-foreground">Contagens atuais, independentes do período de IA. Entrega incerta exige conferência antes de reenviar; este painel não reprocessa mensagens.</p>
   </section>;
 }

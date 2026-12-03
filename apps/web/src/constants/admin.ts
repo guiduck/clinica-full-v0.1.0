@@ -4,6 +4,8 @@ export const ADMIN_PERIODS = [7, 30, 90] as const;
 
 export const ADMIN_AI_SOURCES: Record<string, string> = {
   whatsapp_assistant: "Assistente WhatsApp",
+  clinical_summary: "Resumos de atendimento",
+  clinical_audio: "Áudio de sessões",
 };
 
 export const ADMIN_AI_OPERATIONS: Record<string, string> = {
@@ -11,6 +13,8 @@ export const ADMIN_AI_OPERATIONS: Record<string, string> = {
   extract_paciente: "Cadastro de paciente",
   extract_receita: "Registro de receita",
   extract_despesa: "Registro de despesa",
+  session_summary: "Resumo da sessão",
+  patient_followup_summary: "Síntese do acompanhamento",
 };
 
 export const ADMIN_SERVICE_STATUS: Record<ServiceStatus, { label: string; tone: "success" | "warning" | "danger" | "muted" | "default" }> = {

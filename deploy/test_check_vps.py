@@ -13,7 +13,7 @@ spec.loader.exec_module(check_vps)
 
 
 class DeployReadinessTest(unittest.TestCase):
-    def check(self, *, changed_key=False, missing_ai=False):
+    def check(self, *, changed_key=False, missing_ai=False, missing_worker_storage=False):
         common = {
             "DATABASE_URL": "postgresql://synthetic", "REDIS_URL": "redis://synthetic",
             "SENSITIVE_DATA_ENCRYPTION_KEY": "a" * 64,
@@ -26,7 +26,9 @@ class DeployReadinessTest(unittest.TestCase):
                **{key: check_vps.BASE for key in ["NEXT_PUBLIC_APP_URL", "NEXT_PUBLIC_API_BASE_URL", "NEXT_PUBLIC_SITE_URL"]},
                "TWILIO_WEBHOOK_URL": check_vps.CALLBACK, "TWILIO_VALIDATE_SIGNATURE": "true",
                "DOCUMENT_STORAGE_DRIVER": "r2", "EMAIL_PROVIDER": "resend", "RESEND_API_KEY": "synthetic-email", "EMAIL_FROM": "test@example.invalid"}
-        worker = common.copy()
+        worker = {**common, **{key: web[key] for key in ["DOCUMENT_STORAGE_DRIVER", "R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"]}}
+        if missing_worker_storage:
+            worker["R2_SECRET_ACCESS_KEY"] = ""
         if missing_ai:
             web["OPENAI_API_KEY"] = worker["OPENAI_API_KEY"] = ""
         postgres = {"POSTGRES_DB": "synthetic", "POSTGRES_USER": "synthetic", "POSTGRES_PASSWORD": "synthetic-db"}
@@ -57,6 +59,11 @@ class DeployReadinessTest(unittest.TestCase):
         code, output = self.check(missing_ai=True)
         self.assertEqual(code, 1)
         self.assertIn("PENDENTE — web: OPENAI_API_KEY", output)
+
+    def test_audio_worker_without_storage_blocks(self):
+        code, output = self.check(missing_worker_storage=True)
+        self.assertEqual(code, 1)
+        self.assertIn("PENDENTE — worker: R2_SECRET_ACCESS_KEY", output)
 
 
 if __name__ == "__main__":

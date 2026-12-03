@@ -36,7 +36,7 @@ async function readAdminAiUsage(days: number, cursor?: string): Promise<AdminAiU
       estimatedCostUsd: group._sum.estimatedCostUsd?.toString() ?? "0", unknownCosts: group._count._all - group._count.estimatedCostUsd })),
     events: page.map(({ pricingSnapshot, ...row }) => {
       const basis = pricingSnapshot && typeof pricingSnapshot === "object" && !Array.isArray(pricingSnapshot) ? pricingSnapshot.basis : null;
-      const costBasis = basis === "provider_usage" || basis === "wav_estimate" ? basis : "unknown";
+      const costBasis = basis === "provider_usage" || basis === "wav_estimate" || basis === "audio_estimate" ? basis : "unknown";
       return { ...row, costBasis, estimatedCostUsd: row.estimatedCostUsd?.toString() ?? null, startedAt: row.startedAt.toISOString() };
     }),
     nextCursor: rows.length > 50 ? page.at(-1)!.id : null,

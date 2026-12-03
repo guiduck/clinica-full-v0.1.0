@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAdminHealthView, runServiceHealthChecks } from "@/services/admin/service-health";
 
 const deps = vi.hoisted(() => ({
-  findChecks: vi.fn(), saveChecks: vi.fn(), heartbeat: vi.fn(), query: vi.fn(), scheduledCount: vi.fn(), assistantCount: vi.fn(),
+  findChecks: vi.fn(), saveChecks: vi.fn(), heartbeat: vi.fn(), query: vi.fn(), scheduledCount: vi.fn(), assistantCount: vi.fn(), summaryCount: vi.fn(), audioCount: vi.fn(),
   redisConstructor: vi.fn(), connect: vi.fn(), ping: vi.fn(), disconnect: vi.fn(),
   s3Constructor: vi.fn(), head: vi.fn(), destroy: vi.fn(), r2Config: vi.fn(), twilioConfig: vi.fn(), sandbox: vi.fn(), email: vi.fn(), google: vi.fn(),
 }));
@@ -10,6 +10,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {
   serviceCheck: { findMany: deps.findChecks, createMany: deps.saveChecks },
   serviceHeartbeat: { findUnique: deps.heartbeat }, $queryRaw: deps.query,
   scheduledMessage: { count: deps.scheduledCount }, assistantJob: { count: deps.assistantCount },
+  clinicalSummary: { count: deps.summaryCount }, clinicalAudioJob: { count: deps.audioCount },
 } }));
 vi.mock("ioredis", () => ({ default: class {
   constructor(...args: unknown[]) { deps.redisConstructor(...args); }
@@ -39,7 +40,7 @@ describe("admin health checks", () => {
     deps.heartbeat.mockImplementation(async () => ({ status: "running", lastSeenAt: new Date(), details: { queueReady: true, ffmpegReady: true } }));
     deps.query.mockResolvedValue([{ one: 1 }]);
     deps.connect.mockResolvedValue(undefined); deps.ping.mockResolvedValue("PONG");
-    deps.scheduledCount.mockResolvedValue(0); deps.assistantCount.mockResolvedValue(0);
+    deps.scheduledCount.mockResolvedValue(0); deps.assistantCount.mockResolvedValue(0); deps.summaryCount.mockResolvedValue(0); deps.audioCount.mockResolvedValue(0);
     deps.head.mockResolvedValue({}); deps.r2Config.mockReturnValue(null); deps.twilioConfig.mockReturnValue(null); deps.sandbox.mockReturnValue(false); deps.email.mockReturnValue(false); deps.google.mockReturnValue(null);
     vi.stubGlobal("fetch", vi.fn());
   });
@@ -49,11 +50,15 @@ describe("admin health checks", () => {
     rows = [{ id: "check", service: "postgres", status: "healthy", code: "DATABASE_OK", latencyMs: 2, checkedAt: new Date() }];
     deps.scheduledCount.mockResolvedValueOnce(4).mockResolvedValueOnce(1);
     deps.assistantCount.mockResolvedValueOnce(2).mockResolvedValueOnce(3).mockResolvedValueOnce(1);
+    deps.summaryCount.mockResolvedValueOnce(6).mockResolvedValueOnce(2);
+    deps.audioCount.mockResolvedValueOnce(3).mockResolvedValueOnce(1);
     const result = await getAdminHealthView();
     expect(service(result, "postgres").status).toBe("healthy");
-    expect(result.queue).toEqual({ available: true, scheduledPending: 4, scheduledFailed: 1, assistantPending: 2, assistantFailed: 3, assistantUncertain: 1 });
+    expect(result.queue).toEqual({ available: true, scheduledPending: 4, scheduledFailed: 1, assistantPending: 2, assistantFailed: 3, assistantUncertain: 1, clinicalPending: 9, clinicalFailed: 3 });
     expect(deps.scheduledCount).toHaveBeenCalledWith({ where: { status: { in: ["queued", "processing"] } } });
     expect(deps.assistantCount).toHaveBeenCalledWith({ where: { status: { in: ["pending", "sending"] } } });
+    expect(deps.summaryCount).toHaveBeenCalledWith({ where: { status: { in: ["queued", "processing"] } } });
+    expect(deps.audioCount).toHaveBeenCalledWith({ where: { status: { in: ["uploading", "queued", "processing"] } } });
     expect(service(result, "queues").status).toBe("degraded");
     expect(fetch).not.toHaveBeenCalled(); expect(deps.redisConstructor).not.toHaveBeenCalled(); expect(deps.head).not.toHaveBeenCalled();
   });
@@ -113,7 +118,8 @@ describe("admin health checks", () => {
     const result = await runServiceHealthChecks();
     expect(service(result, "openai_transcription").status).toBe("healthy");
     expect(service(result, "openai_extraction").message).toContain("não executa inferência");
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(service(result, "openai_clinical").status).toBe("healthy");
+    expect(fetcher).toHaveBeenCalledTimes(3);
     for (const [url, options] of (fetcher.mock.calls as unknown as [string, RequestInit][])) {
       expect(url).toMatch(/^https:\/\/api\.openai\.com\/v1\/models\//);
       expect(options.method).toBeUndefined(); expect(options.body).toBeUndefined(); expect(options.signal).toBeInstanceOf(AbortSignal);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   anamneseDraftSchema,
   evolutionDraftSchema,
+  sessionFinishDraftSchema,
 } from "@/utils/validators/clinical-drafts";
 
 describe("clinical draft validation", () => {
@@ -74,7 +75,6 @@ describe("clinical draft validation", () => {
       evolutionDraftSchema.safeParse({
         date: "31/02/2026",
         time: "18:00",
-        mood: 5,
         appointmentId: "apt-1",
         free: "Registro",
       }).success,
@@ -83,9 +83,17 @@ describe("clinical draft validation", () => {
       evolutionDraftSchema.safeParse({
         date: "01/09/2026",
         time: "18:00",
-        mood: 5,
+        mood: null,
         appointmentId: "apt-1",
       }).success,
     ).toBe(false);
+  });
+
+  it("keeps unreported mood null and accepts only an explicit score", () => {
+    expect(sessionFinishDraftSchema.parse({}).mood).toBeNull();
+    expect(sessionFinishDraftSchema.parse({ mood: null }).mood).toBeNull();
+    expect(sessionFinishDraftSchema.parse({ mood: 7 }).mood).toBe(7);
+    expect(evolutionDraftSchema.safeParse({ date: "01/09/2026", time: "18:00", appointmentId: "apt-1", mood: 7 }).success).toBe(true);
+    expect(sessionFinishDraftSchema.safeParse({ mood: 11 }).success).toBe(false);
   });
 });

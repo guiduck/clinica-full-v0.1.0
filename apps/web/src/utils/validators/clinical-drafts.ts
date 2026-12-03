@@ -54,7 +54,8 @@ const brazilianDate = z
 const time24 = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm.");
 
 const evolutionContentFields = {
-  mood: z.number().int().min(1).max(10),
+  mood: z.number().int().min(1).max(10).nullable().optional().default(null),
+  expectedVersion: z.number().int().min(0).optional(),
   free: optionalClinicalText,
   subjective: optionalClinicalText,
   objective: optionalClinicalText,
@@ -62,8 +63,8 @@ const evolutionContentFields = {
   plan: optionalClinicalText,
 };
 
-const hasClinicalContent = (draft: { free: string; subjective: string; objective: string; assessment: string; plan: string }) =>
-  [draft.free, draft.subjective, draft.objective, draft.assessment, draft.plan].some((value) => value.trim());
+const hasClinicalContent = (draft: { mood: number | null; free: string; subjective: string; objective: string; assessment: string; plan: string }) =>
+  draft.mood !== null || [draft.free, draft.subjective, draft.objective, draft.assessment, draft.plan].some((value) => value.trim());
 
 export const evolutionDraftSchema = z
   .object({
@@ -72,7 +73,7 @@ export const evolutionDraftSchema = z
     appointmentId: z.string().trim().min(1, "Selecione a consulta relacionada."),
     ...evolutionContentFields,
   })
-  .refine(hasClinicalContent, { message: "Informe um registro livre ou ao menos um campo SOAP." });
+  .refine(hasClinicalContent, { message: "Informe um registro livre, um campo SOAP ou um humor relatado." });
 export type EvolutionDraft = z.output<typeof evolutionDraftSchema>;
 
 export const sessionFinishDraftSchema = z.object(evolutionContentFields);

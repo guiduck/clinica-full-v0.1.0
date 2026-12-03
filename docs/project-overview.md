@@ -1,5 +1,22 @@
 # Overview do Projeto e Plano de MVP
 
+## Identidade do WhatsApp brasileiro — 2026-12-03
+
+O vínculo do assistente aceita o ID móvel legado sem nono dígito quando corresponde ao mesmo país/DDD/assinante. O endereço recebido da Twilio é preservado para respostas; a equivalência não reescreve números de pacientes ou de outros países. Ativação serializa identidade e revalida ocupação entre contas; códigos expirados e remetentes diferentes continuam recusados. A recepção real de 03/12 revelou callbacks vazios no sender, além da comparação exata anterior. Detalhes e validação em `docs/whatsapp-production-pilot.md`.
+
+## Acompanhamento com fontes revisadas — 2026-12-02
+
+O paciente possui a aba Transcrições e IA e um cartão da última síntese longitudinal revisada. A Agenda oferece acesso durante/depois da sessão. O caminho inicial funciona sem OAuth Google: colar/importar TXT/VTT/SRT ou enviar áudio já gravado com autorização. O aplicativo não escuta o Meet e não transforma a conexão à Agenda em acesso a falas. Transcrição nativa Google depende de edição elegível; instruções em `/ajuda/transcricoes`.
+
+Modelos `ClinicalTranscript`, `ClinicalAiConsent`, `ClinicalAudioJob`, `ClinicalSummary` e `ClinicalEvolutionVersion` mantêm dono/paciente/sessão, versões e conteúdo sensível cifrado. A migration `20261202000300_clinical_session_ai` é a 15ª, aditiva com humor agora nullable. Queixa e notas novas usam `Patient.encryptedProfileNotes`; dados legados são lidos como fallback até um salvamento explícito, sem backfill destrutivo. Edições concorrentes usam versão/revisão e lock por paciente.
+
+PostgreSQL é a caixa durável e BullMQ/Redis recebe apenas IDs nas filas `clinica-full-clinical-audio` e `clinica-full-clinical-summaries`. Worker limita concorrência, verifica permissões, normaliza áudio completo (25 MB/90 min), não repete automaticamente chamadas pagas incertas e limpa temporários. Web e worker precisam do mesmo R2 e chave clínica; Compose já os repassa. `OPENAI_CLINICAL_SUMMARY_MODEL` é opcional com padrão `gpt-4.1-mini`; não se acrescentam escopos Google.
+
+A IA produz seis seções descritivas, com citações das fontes; não diagnostica nem cria evolução. Transcrição de áudio precisa ser salva explicitamente; resumo precisa ser corrigido e aprovado. A síntese longitudinal usa evoluções profissionais e resumos de sessões revisados cujas fontes continuam atuais. Fontes alteradas marcam versões anteriores como desatualizadas e impedem aprovar um rascunho obsoleto. A permissão específica por paciente não é o opt-in administrativo do WhatsApp; revogação cancela jobs/rascunhos e preserva registros revisados.
+
+Admin contabiliza origens `clinical_audio`/`clinical_summary`, operações e filas novas, distinguindo duração estimada de consumo reportado. Não registra prompts/transcrições no livro. Termos/política versão 02/12 descrevem finalidade, revisão, retenção e limites do provedor; `store: false` não significa retenção zero. Identidade jurídica ausente continua aviso, sem bloquear testes. Limites de volume, retenção/backups e piloto real permanecem explícitos na documentação operacional.
+
+
 ## Administração e observabilidade — complemento de 2026-12-02
 
 O operador possui um painel separado em `/admin`, com autorização server-side por papel persistido ou e-mail verificado na lista `ADMIN_EMAILS`. Login local `/admin/login` depende de `ADMIN_USERNAME`/`ADMIN_PASSWORD`, sem senha padrão embutida, usando sessão normal e limitação durável de tentativas. Cadastro público não concede privilégios. A lista autorizada pelo operador tem dois e-mails; os demais clientes continuam isolados.

@@ -22,9 +22,10 @@ export function adminDateTime(value: string | null) {
   return dateTimes.format(date);
 }
 
-export function adminCostBasis(value: "provider_usage" | "wav_estimate" | "unknown" | undefined) {
+export function adminCostBasis(value: "provider_usage" | "wav_estimate" | "audio_estimate" | "unknown" | undefined) {
   if (value === "provider_usage") return "Uso do provedor";
   if (value === "wav_estimate") return "Duração WAV estimada";
+  if (value === "audio_estimate") return "Duração do áudio estimada";
   return "Não apurada";
 }
 

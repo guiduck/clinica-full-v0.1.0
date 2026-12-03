@@ -11,7 +11,11 @@ import {
   processScheduledMessage,
   recoverQueuedMessages,
 } from "@/services/messages/scheduled-messages";
-import { checkWorkerFfmpeg, publishWorkerHeartbeat } from "@/services/admin/worker-heartbeat";
+import { checkWorkerAudioTools, publishWorkerHeartbeat } from "@/services/admin/worker-heartbeat";
+import { CLINICAL_SUMMARY_QUEUE, recoverClinicalSummaries, closeClinicalSummaryQueue } from "@/services/clinical-ai/summary-queue";
+import { processClinicalSummary } from "@/services/clinical-ai/summary-processor";
+import { CLINICAL_AUDIO_QUEUE, recoverClinicalAudioJobs, maintainClinicalAudioJobs, closeClinicalAudioQueue } from "@/services/clinical-audio/queue";
+import { processClinicalAudioJob } from "@/services/clinical-audio/processor";
 
 loadEnvConfig(process.cwd());
 const connection = createRedisConnection();
@@ -39,6 +43,20 @@ const assistantWorker = new Worker(ASSISTANT_QUEUE, async (job) => {
   return processAssistantJob(id);
 }, { connection, concurrency: 1, lockDuration: 180_000 });
 assistantWorker.on("failed", (job) => console.error("[assistant-worker] job falhou", job?.id));
+const clinicalSummaryWorker = new Worker(CLINICAL_SUMMARY_QUEUE, async (job) => {
+  const id = String(job.data.id ?? "");
+  if (!id) throw new Error("CLINICAL_JOB_ID_MISSING");
+  return processClinicalSummary(id);
+}, { connection, concurrency: 1, lockDuration: 180_000 });
+const clinicalAudioWorker = new Worker(CLINICAL_AUDIO_QUEUE, async (job) => {
+  const id = String(job.data.id ?? "");
+  if (!id) throw new Error("CLINICAL_AUDIO_ID_MISSING");
+  return processClinicalAudioJob(id);
+}, { connection, concurrency: 1, lockDuration: 15 * 60_000 });
+for (const clinicalWorker of [clinicalSummaryWorker, clinicalAudioWorker]) {
+  clinicalWorker.on("error", () => console.error("[clinical-worker] WORKER_CONNECTION_FAILURE"));
+  clinicalWorker.on("failed", (job) => console.error("[clinical-worker] JOB_FAILED", job?.id));
+}
 
 worker.on("completed", (job) => {
   console.info("[message-worker] job concluído", job.id);
@@ -60,13 +78,13 @@ function heartbeat(): Promise<void> {
     try {
       await publishWorkerHeartbeat({
         status: stopping ? "stopped" : "running", ffmpegReady,
-        queueReady: !stopping && recoveryReady && connection!.status === "ready" && worker.isRunning() && assistantWorker.isRunning(),
+        queueReady: !stopping && recoveryReady && connection!.status === "ready" && worker.isRunning() && assistantWorker.isRunning() && clinicalSummaryWorker.isRunning() && clinicalAudioWorker.isRunning(),
       });
     } catch { console.error("[message-worker] HEARTBEAT_FAILED"); }
   })().finally(() => { heartbeatInFlight = null; });
   return heartbeatInFlight;
 }
-void checkWorkerFfmpeg().then((ready) => { ffmpegReady = ready; return heartbeat(); });
+void checkWorkerAudioTools().then((ready) => { ffmpegReady = ready; return heartbeat(); });
 async function recover() {
   if (recovering || stopping) return;
   recovering = true;
@@ -77,6 +95,9 @@ async function recover() {
     }
     await maintainAssistantJobs();
     await recoverAssistantJobs();
+    await recoverClinicalSummaries();
+    await maintainClinicalAudioJobs();
+    await recoverClinicalAudioJobs();
     recoveryReady = true;
   } catch {
     recoveryReady = false;
@@ -97,9 +118,13 @@ async function shutdown(signal: string) {
   if (wasPublishing) await heartbeat();
   await worker.close();
   await assistantWorker.close();
+  await clinicalSummaryWorker.close();
+  await clinicalAudioWorker.close();
   await connection!.quit();
   await closeMessageQueue();
   await closeAssistantQueue();
+  await closeClinicalSummaryQueue();
+  await closeClinicalAudioQueue();
   process.exit(0);
 }
 

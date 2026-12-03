@@ -10,6 +10,7 @@ export const SERVICE_LABELS = {
   twilio: "WhatsApp / Twilio",
   openai_extraction: "OpenAI: interpretação",
   openai_transcription: "OpenAI: transcrição",
+  openai_clinical: "OpenAI: resumos de atendimento",
   email: "E-mail transacional",
   google: "Login Google",
 } as const;
@@ -23,7 +24,7 @@ export const HEALTH_MESSAGES = {
   WORKER_MISSING: "Nenhum heartbeat recebido. Confira se o worker atualizado está em execução.",
   WORKER_STALE: "O worker não atualiza o heartbeat há mais de 60 segundos.",
   WORKER_STOPPED: "O worker informou que foi encerrado.",
-  WORKER_FFMPEG_MISSING: "Worker e filas ativos, mas FFmpeg não está disponível. O processamento de áudio precisa de atenção.",
+  WORKER_FFMPEG_MISSING: "Worker e filas ativos, mas FFmpeg ou FFprobe não está disponível. O processamento de áudio precisa de atenção.",
   WORKER_QUEUE_NOT_READY: "Worker ativo e FFmpeg disponível, mas a conexão ou a recuperação das filas ainda não está pronta.",
   WORKER_NOT_READY: "Worker ativo, mas FFmpeg e conexão ou recuperação das filas precisam de atenção.",
   QUEUES_OK: "Contagens consultadas no banco. Mensagens na fila não comprovam entrega.",

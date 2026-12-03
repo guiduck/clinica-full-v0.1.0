@@ -118,14 +118,18 @@ function view(service: HealthService, probe: Probe, checkedAt: Date | null, late
 }
 
 async function readQueue(): Promise<AdminHealthView["queue"]> {
-  const [scheduledPending, scheduledFailed, assistantPending, assistantFailed, assistantUncertain] = await Promise.all([
+  const [scheduledPending, scheduledFailed, assistantPending, assistantFailed, assistantUncertain, summaryPending, summaryFailed, audioPending, audioFailed] = await Promise.all([
     prisma.scheduledMessage.count({ where: { status: { in: ["queued", "processing"] } } }),
     prisma.scheduledMessage.count({ where: { status: "failed" } }),
     prisma.assistantJob.count({ where: { status: { in: ["pending", "sending"] } } }),
     prisma.assistantJob.count({ where: { status: "failed" } }),
     prisma.assistantJob.count({ where: { status: "uncertain" } }),
+    prisma.clinicalSummary.count({ where: { status: { in: ["queued", "processing"] } } }),
+    prisma.clinicalSummary.count({ where: { status: "failed" } }),
+    prisma.clinicalAudioJob.count({ where: { status: { in: ["uploading", "queued", "processing"] } } }),
+    prisma.clinicalAudioJob.count({ where: { status: "failed" } }),
   ]);
-  return { available: true, scheduledPending, scheduledFailed, assistantPending, assistantFailed, assistantUncertain };
+  return { available: true, scheduledPending, scheduledFailed, assistantPending, assistantFailed, assistantUncertain, clinicalPending: summaryPending + audioPending, clinicalFailed: summaryFailed + audioFailed };
 }
 
 export async function getAdminHealthView(): Promise<AdminHealthView> {
@@ -145,7 +149,7 @@ export async function getAdminHealthView(): Promise<AdminHealthView> {
       let status: ServiceStatus = "healthy";
       if (!queue.available) { code = "QUEUES_UNAVAILABLE"; status = "unavailable"; }
       else if (queue.assistantUncertain > 0) { code = "QUEUES_UNCERTAIN"; status = "degraded"; }
-      else if (queue.scheduledFailed + queue.assistantFailed > 0) { code = "QUEUES_FAILURES"; status = "degraded"; }
+      else if (queue.scheduledFailed + queue.assistantFailed + (queue.clinicalFailed ?? 0) > 0) { code = "QUEUES_FAILURES"; status = "degraded"; }
       return view(service, { code, status }, now, null);
     }
     const latest = rows.find((row) => row.service === service);
@@ -170,6 +174,7 @@ export async function runServiceHealthChecks(): Promise<AdminHealthView> {
     ["redis", checkRedis], ["worker", heartbeat], ["r2", checkR2], ["twilio", checkTwilio],
     ["openai_extraction", () => checkModel(process.env.OPENAI_EXTRACTION_MODEL?.trim() || "gpt-4.1-mini")],
     ["openai_transcription", () => checkModel(process.env.OPENAI_TRANSCRIPTION_MODEL?.trim() || "gpt-transcribe")],
+    ["openai_clinical", () => checkModel(process.env.OPENAI_CLINICAL_SUMMARY_MODEL?.trim() || "gpt-4.1-mini")],
     ["email", async () => isEmailConfigured() ? { status: "configured", code: "EMAIL_CONFIGURED" } : missing()],
     ["google", async () => getGoogleOAuthConfig() ? { status: "configured", code: "GOOGLE_CONFIGURED" } : missing()],
   ];

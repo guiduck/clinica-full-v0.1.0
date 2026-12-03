@@ -18,8 +18,8 @@ describe("WhatsApp assistant confirmation and idempotency", () => {
   const assistant = { id: "assistant", userId: "owner", phone: "whatsapp:+5511999999999", enabled: true, verifiedAt: new Date(), encryptedState: null as string | null, stateExpiresAt: null as Date | null };
   let job: { id: string; assistantId: string; status: string; direction: string; attempts: number; availableAt: Date; createdAt: Date; encryptedPayload: string; assistant: typeof assistant };
   const state = () => decryptSensitiveValue<AssistantState>(assistant.encryptedState!);
-  const send = async (body: string, audio = false) => {
-    job = { id: Math.random().toString(36).slice(2), assistantId: assistant.id, status: "pending", direction: "inbound", attempts: 0, availableAt: new Date(Date.now() - 100), createdAt: new Date(), encryptedPayload: encryptSensitiveValue({ body, from: assistant.phone, to: "whatsapp:+15673812105", receivedAt: new Date().toISOString(), mediaUrl: audio ? "audio-url" : undefined }), assistant };
+  const send = async (body: string, audio = false, from = assistant.phone) => {
+    job = { id: Math.random().toString(36).slice(2), assistantId: assistant.id, status: "pending", direction: "inbound", attempts: 0, availableAt: new Date(Date.now() - 100), createdAt: new Date(), encryptedPayload: encryptSensitiveValue({ body, from, to: "whatsapp:+15673812105", receivedAt: new Date().toISOString(), mediaUrl: audio ? "audio-url" : undefined }), assistant };
     await processAssistantJob(job.id);
   };
   beforeEach(() => {
@@ -66,6 +66,17 @@ describe("WhatsApp assistant confirmation and idempotency", () => {
   });
   it("does not process commands for a disabled binding", async () => {
     assistant.enabled = false; await send("2"); expect(dependencies.extract).not.toHaveBeenCalled(); expect(dependencies.finance).not.toHaveBeenCalled(); expect(job.status).toBe("canceled");
+  });
+  it("processes a verified Brazilian mobile alias without the ninth digit", async () => {
+    await send("2", false, "whatsapp:+551199999999");
+    expect(job.status).toBe("done");
+    expect(state().operation).toBe("receita");
+    expect(dependencies.finance).not.toHaveBeenCalled();
+  });
+  it("does not accept an unrelated phone with the same subscriber digits", async () => {
+    await send("2", false, "whatsapp:+556199999999");
+    expect(job.status).toBe("expired");
+    expect(assistant.encryptedState).toBeNull();
   });
   it("does not save when the confirmation draft has expired", async () => {
     assistant.encryptedState = encryptSensitiveValue({ operation: "receita", fields: { description: "Sessão", value: "150,00", date: "11/11/2026" }, confirmationCode: "123ABC" });

@@ -1,8 +1,20 @@
 # Piloto WhatsApp e diagnóstico da VPS
 
-Atualizado em 02/12/2026. Consultas abaixo são somente de leitura: nenhuma mensagem foi enviada, callback alterado ou deploy realizado pelo agente.
+Atualizado em 03/12/2026. Consultas abaixo são somente de leitura: nenhuma mensagem foi enviada, callback alterado ou deploy realizado pelo agente.
 
-## Estado verificado
+## Diagnóstico real do vínculo — 03/12/2026
+
+Consulta autenticada somente de leitura confirmou o sender próprio `whatsapp:+15673812105` ONLINE. A mensagem de vínculo relatada pelo operador está no Messages API como `inbound/received`, sem erro, recebida em 03/12 às 14:11 (America/Sao_Paulo). O texto corresponde ao comando relatado e a origem corresponde à identidade do telefone informado no app, mas o ID WhatsApp recebido omite o nono dígito. A comparação exata anterior recusaria o vínculo mesmo depois de configurar o webhook. Não registrar código de vínculo, corpo bruto, telefone pessoal ou credenciais na documentação.
+
+O sender ainda retorna `webhook.callback_url` vazio, `callback_method` nulo e `status_callback_url` vazio. O número salvo como `+1 (567) 381-2105` é o mesmo destino `+15673812105`; não acrescentar +55, zero ou operadora. O próximo passo é preencher e SALVAR os callbacks no sender correto, reabrir para conferir, publicar a correção local de identidade móvel brasileira e então gerar novo código e enviar pelo próprio WhatsApp. Não reenviar/reprocessar o comando anterior nem habilitar vínculo manualmente. Health público HTTP200 e POST sem assinatura HTTP403; isso não comprova o encaminhamento de um webhook legítimo. Nenhum callback foi alterado, mensagem enviada ou container remoto modificado pelo agente nesta consulta.
+
+### Correção local do nono dígito
+
+O assistente agora compara aliases restritos de celular brasileiro (mesmo país/DDD/assinante, nono dígito 9 opcional no ID legado), preservando o endereço exato recebido do provedor para respostas. Não modifica telefones de pacientes ou números internacionais. Ativação serializa a identidade, repete a checagem de ocupação entre contas e mantém código vigente/assinatura Twilio como pré-condições. Comandos posteriores também toleram a representação legada; identidades ambíguas são recusadas. O modal explica que +1 e código de área não são erro e que não se deve acrescentar +55/operadora ao destino.
+
+Validação desta correção: 31 testes em cinco arquivos, typecheck e ESLint focado aprovados. `cd apps/web && npx tsx scripts/smoke-whatsapp-pairing.ts` passou em PostgreSQL local: vínculo com ID legado, resposta para o ID recebido, DDD diferente recusado, código expirado, deduplicação e duas contas concorrentes sem dupla ativação. As fixtures foram removidas; não houve mensagem/envio/inferência. O script recusa produção/banco remoto. Não foi executado novo build Docker nesta correção; o updater recompilará na VPS depois da publicação. Não há migration ou variável nova para esse ajuste.
+
+## Estado verificado anteriormente em 02/12
 
 - Twilio autenticou com HTTP 200. Remetente `whatsapp:+15673812105`: **ONLINE**.
 - Os sete Content SIDs do fragmento privado de produção retornaram **approved**. A cópia adicional de aniversário das capturas não é necessária.

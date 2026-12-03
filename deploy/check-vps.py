@@ -91,6 +91,8 @@ def main():
             check(service + ": container em execução", container.get("State", {}).get("Running") is True)
         ffmpeg = subprocess.run(["docker", "exec", "clinica-agil-worker-1", "ffmpeg", "-version"], capture_output=True, check=False, timeout=10)
         check("worker: FFmpeg disponível", ffmpeg.returncode == 0)
+        ffprobe = subprocess.run(["docker", "exec", "clinica-agil-worker-1", "ffprobe", "-version"], capture_output=True, check=False, timeout=10)
+        check("worker: FFprobe disponível", ffprobe.returncode == 0)
 
     for service, values in [("web", web), ("worker", worker)]:
         for key in ["DATABASE_URL", "REDIS_URL", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "OPENAI_API_KEY"]:
@@ -104,6 +106,9 @@ def main():
         check("web/worker: " + key + " coincide", bool(web.get(key)) and web.get(key) == worker.get(key))
     for key in ["SESSION_SECRET", "R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"]:
         check("web: " + key, bool((web.get(key) or "").strip()))
+    for key in ["R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"]:
+        check("worker: " + key, bool((worker.get(key) or "").strip()))
+        check("web/worker: " + key + " coincide", bool(web.get(key)) and web.get(key) == worker.get(key))
     legal_name = (web.get("LEGAL_OPERATOR_NAME") or "").strip()
     warn("web: responsável jurídico sem texto de exemplo", len(legal_name) > 2 and legal_name.casefold() not in ["nome completo ou razão social", "nome completo", "razão social", "seu nome", "seu nome ou razão social"])
     legal_document = re.sub(r"\D", "", web.get("LEGAL_OPERATOR_DOCUMENT") or "")
@@ -117,6 +122,7 @@ def main():
     check("worker: callback de status", worker.get("TWILIO_STATUS_CALLBACK_URL") == CALLBACK)
     check("web: assinatura Twilio habilitada", web.get("TWILIO_VALIDATE_SIGNATURE") == "true")
     check("web: armazenamento R2", web.get("DOCUMENT_STORAGE_DRIVER") == "r2")
+    check("worker: armazenamento R2", worker.get("DOCUMENT_STORAGE_DRIVER") == "r2")
     email_key = {"resend": "RESEND_API_KEY", "sendgrid": "SENDGRID_API_KEY"}.get((web.get("EMAIL_PROVIDER") or "").lower())
     check("web: e-mail transacional", bool(email_key and web.get(email_key) and web.get("EMAIL_FROM")))
     print(f"{pending} pendência(s) técnica(s); {warnings} aviso(s) não bloqueante(s). Nenhum segredo foi exibido; nenhuma mensagem foi enviada.")

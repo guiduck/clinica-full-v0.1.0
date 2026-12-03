@@ -3,7 +3,7 @@ export type UsageMetrics = {
   cachedInputTokens: number | null;
   outputTokens: number | null;
   audioSeconds: number | null;
-  audioBasis: "provider_usage" | "wav_estimate" | null;
+  audioBasis: "provider_usage" | "wav_estimate" | "audio_estimate" | null;
 };
 
 function object(value: unknown): Record<string, unknown> | null {
@@ -18,7 +18,7 @@ function duration(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 604_800 ? value : null;
 }
 
-export function readUsageMetrics(payload: unknown, wavSeconds: number | null = null): UsageMetrics {
+export function readUsageMetrics(payload: unknown, wavSeconds: number | null = null, estimateBasis: "wav_estimate" | "audio_estimate" = "wav_estimate"): UsageMetrics {
   const usage = object(object(payload)?.usage);
   const inputTokens = tokenCount(usage?.input_tokens);
   let cachedInputTokens = tokenCount(object(usage?.input_tokens_details)?.cached_tokens);
@@ -27,7 +27,7 @@ export function readUsageMetrics(payload: unknown, wavSeconds: number | null = n
   const estimate = duration(wavSeconds);
   let audioBasis: UsageMetrics["audioBasis"] = null;
   if (providerSeconds !== null) audioBasis = "provider_usage";
-  else if (estimate !== null) audioBasis = "wav_estimate";
+  else if (estimate !== null) audioBasis = estimateBasis;
   return {
     inputTokens,
     cachedInputTokens,

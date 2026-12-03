@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/errors/domain-errors";
-import { encryptSensitiveValue } from "@/lib/security/encryption";
 import type { SessionFinishDraft } from "@/utils/validators/clinical-drafts";
+import { writeClinicalEvolutionVersion } from "@/services/clinical/evolution-versions";
 
 export async function listAppointments(
   userId: string,
@@ -51,21 +51,21 @@ export async function hasAppointmentOverlap(userId: string, startsAt: Date, ends
 export async function startAppointmentSession(userId: string, appointmentId: string) {
   const appointment = await prisma.appointment.findFirst({
     where: { id: appointmentId, userId },
-    select: { id: true, sessionStartedAt: true, status: true },
+    select: { id: true, sessionStartedAt: true, sessionEndedAt: true, status: true },
   });
 
   if (!appointment) {
     throw new DomainError("NOT_FOUND", "Consulta não encontrada.");
   }
 
-  if (["cancelada", "recusada"].includes(appointment.status)) {
+  if (["cancelada", "recusada", "realizada"].includes(appointment.status) || appointment.sessionEndedAt) {
     throw new DomainError("VALIDATION", "Esta consulta não pode ser iniciada.");
   }
 
   if (appointment.sessionStartedAt) return appointment;
 
   return prisma.appointment.update({
-    where: { id: appointment.id },
+    where: { id: appointment.id, userId, status: { notIn: ["cancelada", "recusada", "realizada"] }, sessionEndedAt: null },
     data: { sessionStartedAt: new Date() },
     select: { id: true, sessionStartedAt: true, status: true },
   });
@@ -85,37 +85,24 @@ export async function finishAppointmentSession(
     throw new DomainError("NOT_FOUND", "Consulta não encontrada.");
   }
 
-  const hasClinicalContent = [draft.free, draft.subjective, draft.objective, draft.assessment, draft.plan]
-    .some((value) => value.trim().length > 0);
-  const encryptedPayload = hasClinicalContent ? encryptSensitiveValue({
-    free: draft.free,
-    subjective: draft.subjective,
-    objective: draft.objective,
-    assessment: draft.assessment,
-    plan: draft.plan,
-  }) : null;
-  const endedAt = new Date();
-
   return prisma.$transaction(async (tx) => {
-    const evolution = encryptedPayload
-      ? await tx.clinicalEvolution.upsert({
-          where: { appointmentId },
-          update: { occurredAt: appointment.startsAt, mood: draft.mood, encryptedPayload },
-          create: {
-            userId,
-            patientId: appointment.patientId,
-            appointmentId,
-            occurredAt: appointment.startsAt,
-            mood: draft.mood,
-            encryptedPayload,
-          },
-        })
-      : null;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`clinical-ai:${appointment.patientId}`}))::text`;
+    const current = await tx.appointment.findFirst({ where: { id: appointmentId, userId, patientId: appointment.patientId }, select: { id: true, startsAt: true, sessionStartedAt: true, sessionEndedAt: true, status: true } });
+    if (!current) throw new DomainError("NOT_FOUND", "Consulta não encontrada.");
+    if (["cancelada", "recusada"].includes(current.status)) throw new DomainError("VALIDATION", "Esta consulta não pode ser finalizada.");
+    if (current.sessionEndedAt || current.status === "realizada") throw new DomainError("VALIDATION", "Esta sessão já foi finalizada. Confira o registro no prontuário antes de editar.");
+    const hasClinicalContent = draft.mood !== null || [draft.free, draft.subjective, draft.objective, draft.assessment, draft.plan].some((value) => value.trim().length > 0);
+    let evolution = null;
+    if (hasClinicalContent) {
+      const result = await writeClinicalEvolutionVersion(tx, { userId, patientId: appointment.patientId, appointmentId, occurredAt: current.startsAt, mood: draft.mood, expectedVersion: draft.expectedVersion, payload: { free: draft.free, subjective: draft.subjective, objective: draft.objective, assessment: draft.assessment, plan: draft.plan } });
+      evolution = result.saved;
+    }
+    const endedAt = new Date();
     await tx.appointment.update({
-      where: { id: appointmentId },
+      where: { id: appointmentId, userId, patientId: appointment.patientId },
       data: {
         status: "realizada",
-        sessionStartedAt: appointment.sessionStartedAt ?? endedAt,
+        sessionStartedAt: current.sessionStartedAt ?? endedAt,
         sessionEndedAt: endedAt,
       },
     });

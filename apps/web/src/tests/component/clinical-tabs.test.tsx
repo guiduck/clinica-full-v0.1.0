@@ -73,10 +73,11 @@ describe("clinical tabs", () => {
     actionMocks.saveEvolution.mockResolvedValue({
       ok: true,
       message: "Evolução salva com sucesso.",
-      data: { id: "evolution-1", appointmentId: "appointment-1", occurredAt: new Date().toISOString(), mood: 5, free: "Registro clínico", subjective: "", objective: "", assessment: "", plan: "" },
+      data: { id: "evolution-1", appointmentId: "appointment-1", occurredAt: new Date().toISOString(), mood: null, free: "Registro clínico", subjective: "", objective: "", assessment: "", plan: "" },
     });
     render(<PatientClinicalRecordTab patientId="patient-1" appointments={clinicalAppointments} />);
     fireEvent.click(screen.getByRole("button", { name: "Nova evolução" }));
+    expect(screen.getByRole("combobox", { name: "Humor relatado" })).toHaveTextContent("Não informado");
     const appointmentSelect = screen.getByRole("combobox", {
       name: "Sessão vinculada",
     });
@@ -87,7 +88,7 @@ describe("clinical tabs", () => {
       target: { value: "Registro clínico" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar evolução" }));
-    await waitFor(() => expect(actionMocks.saveEvolution).toHaveBeenCalledWith("patient-1", expect.objectContaining({ free: "Registro clínico" })));
+    await waitFor(() => expect(actionMocks.saveEvolution).toHaveBeenCalledWith("patient-1", expect.objectContaining({ free: "Registro clínico", mood: null, expectedVersion: 0 })));
     expect(await screen.findByText("Registro clínico")).toBeInTheDocument();
   });
 
@@ -119,6 +120,11 @@ describe("clinical tabs", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Ana Teste/ }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Iniciar sessão" })));
+    expect(screen.getByText(/O cronômetro não grava áudio/)).toBeInTheDocument();
+    const transcriptLink = screen.getByRole("link", { name: "Transcrição e resumo (abre em nova guia)" });
+    expect(transcriptLink).toHaveAttribute("href", "/pacientes/patient-1?tab=sessoes&appointmentId=appointment-1");
+    expect(transcriptLink).toHaveAttribute("target", "_blank");
+    expect(transcriptLink).toHaveAttribute("rel", "noopener noreferrer");
     act(() => vi.advanceTimersByTime(2_000));
     expect(screen.getByText("00:02")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pausar" }));
@@ -128,8 +134,8 @@ describe("clinical tabs", () => {
     act(() => vi.advanceTimersByTime(1_000));
     expect(screen.getByText("00:03")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Registro livre"), { target: { value: "Sessão concluída" } });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Finalizar sessão" })));
-    expect(actionMocks.finishSession).toHaveBeenCalledWith("appointment-1", expect.objectContaining({ free: "Sessão concluída" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Salvar evolução e finalizar" })));
+    expect(actionMocks.finishSession).toHaveBeenCalledWith("appointment-1", expect.objectContaining({ free: "Sessão concluída", mood: null }));
   });
 
   it("allows an early finish without forcing an empty evolution", async () => {
@@ -164,7 +170,21 @@ describe("clinical tabs", () => {
 
     expect(actionMocks.finishSession).toHaveBeenCalledWith(
       "appointment-2",
-      expect.objectContaining({ free: "", subjective: "", objective: "", assessment: "", plan: "" }),
+      expect.objectContaining({ free: "", subjective: "", objective: "", assessment: "", plan: "", mood: null }),
     );
+  });
+
+  it("shows every saved SOAP field and does not invent a mood score", () => {
+    render(<PatientClinicalRecordTab patientId="patient-1" appointments={clinicalAppointments} initialEvolutions={[{ id: "evolution", appointmentId: "appointment-1", occurredAt: "2026-12-02T13:00:00Z", mood: null, free: "Registro livre salvo", subjective: "Relato subjetivo salvo", objective: "Observação objetiva salva", assessment: "Avaliação profissional salva", plan: "Combinado salvo" }]} />);
+    for (const value of ["Registro livre salvo", "Relato subjetivo salvo", "Observação objetiva salva", "Avaliação profissional salva", "Combinado salvo", "Humor relatado: Não informado"]) expect(screen.getByText(value)).toBeInTheDocument();
+    expect(screen.queryByText("5/10")).not.toBeInTheDocument();
+  });
+
+  it("offers scheduling instead of opening an empty evolution editor without appointments", () => {
+    render(<PatientClinicalRecordTab patientId="patient-1" />);
+    expect(screen.getByRole("button", { name: "Nova evolução" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Agendar sessão" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Criar primeira evolução" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

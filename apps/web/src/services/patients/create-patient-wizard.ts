@@ -4,6 +4,7 @@ import type { ParsedPatientInput } from "@/utils/validators/patient";
 import type { ParsedPatientFinancialProfileInput } from "@/utils/validators/patient-financial-profile";
 import { assertSafeCardReference } from "@/services/patient-financial-profiles/card-safety";
 import { normalizeCpf, normalizePhone } from "./normalization";
+import { encryptSensitiveValue } from "@/lib/security/encryption";
 
 export type CreatePatientWizardInput = Readonly<{
   patient: ParsedPatientInput;
@@ -40,8 +41,9 @@ export async function createPatientWizard(userId: string, input: CreatePatientWi
         cpf: nullable(input.patient.cpf),
         normalizedCpf,
         birthDate: input.patient.birthDate ? new Date(`${input.patient.birthDate}T12:00:00.000Z`) : null,
-        notes: nullable(input.patient.notes),
-        chiefComplaint: nullable(input.patient.chiefComplaint),
+        notes: null,
+        chiefComplaint: null,
+        encryptedProfileNotes: input.patient.notes || input.patient.chiefComplaint ? encryptSensitiveValue({ notes: input.patient.notes ?? "", chiefComplaint: input.patient.chiefComplaint ?? "" }) : null,
         whatsappConsent: input.patient.whatsappConsent,
         emailConsent: input.patient.emailConsent ?? false,
         addressZipCode: nullable(input.patient.addressZipCode),

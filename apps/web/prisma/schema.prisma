@@ -40,6 +40,10 @@ model User {
   oauthAccounts        OAuthAccount[]
   clinicalAnamneses    ClinicalAnamnesis[]
   clinicalEvolutions   ClinicalEvolution[]
+  clinicalTranscripts ClinicalTranscript[]
+  clinicalSummaries ClinicalSummary[]
+  clinicalAiConsents ClinicalAiConsent[]
+  clinicalAudioJobs ClinicalAudioJob[]
   googleCalendar       GoogleCalendarConnection?
   patientDocuments     PatientDocument[]
   watermark            UserWatermark?
@@ -247,6 +251,7 @@ model Patient {
   birthDate                    DateTime?
   notes                        String?
   chiefComplaint               String?
+  encryptedProfileNotes        String?
   whatsappConsent              Boolean                  @default(false)
   emailConsent                 Boolean                  @default(false)
   addressZipCode               String?
@@ -271,6 +276,10 @@ model Patient {
   financeEntries               FinanceEntry[]
   clinicalAnamnesis            ClinicalAnamnesis?
   clinicalEvolutions           ClinicalEvolution[]
+  clinicalTranscripts          ClinicalTranscript[]
+  clinicalSummaries            ClinicalSummary[]
+  clinicalAiConsent            ClinicalAiConsent?
+  clinicalAudioJobs            ClinicalAudioJob[]
   documents                    PatientDocument[]
 
   @@unique([userId, normalizedPhone])
@@ -330,6 +339,9 @@ model Appointment {
   scheduledMessages     ScheduledMessage[]
   financeEntry          FinanceEntry?
   clinicalEvolution     ClinicalEvolution?
+  clinicalTranscripts   ClinicalTranscript[]
+  clinicalSummaries     ClinicalSummary[]
+  clinicalAudioJobs     ClinicalAudioJob[]
 
   @@index([userId, startsAt])
   @@index([patientId, startsAt])
@@ -470,7 +482,7 @@ model ClinicalEvolution {
   patientId         String
   appointmentId     String?      @unique
   occurredAt        DateTime
-  mood              Int
+  mood              Int?
   encryptedPayload  String
   encryptionVersion Int          @default(1)
   createdAt         DateTime     @default(now())
@@ -478,8 +490,106 @@ model ClinicalEvolution {
   user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   patient           Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
   appointment       Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  versions          ClinicalEvolutionVersion[]
 
   @@index([userId, patientId, occurredAt])
+}
+
+model ClinicalEvolutionVersion {
+  id String @id @default(cuid())
+  evolutionId String
+  userId String
+  version Int
+  mood Int?
+  encryptedPayload String
+  createdAt DateTime @default(now())
+  evolution ClinicalEvolution @relation(fields: [evolutionId], references: [id], onDelete: Cascade)
+  @@unique([evolutionId, version])
+  @@index([userId, createdAt])
+}
+
+model ClinicalTranscript {
+  id String @id @default(cuid())
+  userId String
+  patientId String
+  appointmentId String
+  version Int
+  source String
+  sourceRef String?
+  contentHash String
+  encryptedText String?
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  @@unique([appointmentId, version])
+  @@index([userId, patientId, createdAt])
+}
+
+model ClinicalAiConsent {
+  id String @id @default(cuid())
+  userId String
+  patientId String @unique
+  transcriptAllowed Boolean @default(false)
+  aiAllowed Boolean @default(false)
+  version String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model ClinicalAudioJob {
+  id String @id @default(cuid())
+  userId String
+  patientId String
+  appointmentId String
+  status String @default("queued")
+  consentUpdatedAt DateTime?
+  storageKey String?
+  contentType String
+  sizeBytes Int
+  audioSeconds Float?
+  encryptedResult String?
+  errorCode String?
+  startedAt DateTime?
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  @@index([status, createdAt])
+  @@index([userId, patientId, createdAt])
+}
+
+model ClinicalSummary {
+  id String @id @default(cuid())
+  userId String
+  patientId String
+  appointmentId String?
+  kind String
+  status String @default("queued")
+  consentUpdatedAt DateTime?
+  periodDays Int?
+  sourceSnapshot Json
+  sourceHash String
+  encryptedInput String?
+  encryptedDraft String?
+  encryptedReviewed String?
+  errorCode String?
+  startedAt DateTime?
+  completedAt DateTime?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  @@index([userId, patientId, kind, createdAt])
+  @@index([status, createdAt])
 }
 
 model GoogleCalendarConnection {

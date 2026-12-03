@@ -10,6 +10,7 @@ import { patientSchema } from "@/utils/validators/patient";
 import { financeEntryCreateSchema } from "@/utils/validators/finance-entry";
 import { ASSISTANT_JOB_TTL, ASSISTANT_MENU, ASSISTANT_STATE_TTL } from "@/constants/whatsapp-assistant";
 import type { AssistantInbound, AssistantOutbound, AssistantState } from "@/types/whatsapp-assistant";
+import { whatsAppAddressCandidates } from "@/utils/whatsapp/addresses";
 import { parseAssistantDraft, normalizeAssistantCommand, summarizeAssistantDraft } from "./assistant-drafts";
 import { extractAssistantFields, transcribeAssistantAudio } from "./assistant-ai";
 import { convertAssistantAudio, downloadAssistantAudio } from "./assistant-audio";
@@ -38,7 +39,7 @@ export async function processAssistantJob(id: string) {
       const earlier = await tx.assistantJob.findFirst({ where: { assistantId: assistant.id, direction: "inbound", status: "pending", OR: [{ createdAt: { lt: job.createdAt } }, { createdAt: job.createdAt, id: { lt: job.id } }] } });
       if (earlier) return;
       const inbound = decryptSensitiveValue<AssistantInbound>(job.encryptedPayload);
-      if (inbound.from !== assistant.phone || Date.now() - new Date(inbound.receivedAt).getTime() > 24 * 60 * 60_000) {
+      if (!whatsAppAddressCandidates(inbound.from).includes(assistant.phone) || Date.now() - new Date(inbound.receivedAt).getTime() > 24 * 60 * 60_000) {
         await tx.assistantJob.update({ where: { id }, data: { status: "expired", encryptedPayload: "" } }); return;
       }
       let state: AssistantState = { fields: {} };

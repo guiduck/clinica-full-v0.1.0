@@ -12,7 +12,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   experimental: {
-    serverActions: { bodySizeLimit: "12mb" },
+    serverActions: { bodySizeLimit: "30mb" },
+    middlewareClientMaxBodySize: "30mb",
     optimizePackageImports: ["lucide-react", "radix-ui"]
   },
   async headers() {

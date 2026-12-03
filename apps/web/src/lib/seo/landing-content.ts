@@ -36,7 +36,7 @@ export const landingContent = {
     {
       title: "Prontuário",
       description:
-        "Prepare uma base segura para evoluções, observações e prontuário psicológico com clareza profissional.",
+        "Organize o histórico dos atendimentos e prepare resumos com IA para sua revisão.",
       icon: ClipboardCheck
     },
     {

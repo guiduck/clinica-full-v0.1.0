@@ -24,6 +24,7 @@ const patient = {
   defaultSessionPriceCents: 18000,
   appointments: [],
 };
+const generalNotes = { chiefComplaint: "", notes: "", revision: "2026-12-02T12:00:00.000Z" };
 
 function selectTab(name: string) {
   const tab = screen.getByRole("tab", { name });
@@ -36,8 +37,8 @@ describe("PatientProfileView", () => {
     replaceMock.mockClear();
   });
 
-  it("keeps the canonical six-tab order and serializes tab navigation", async () => {
-    render(<PatientProfileView patient={patient} />);
+  it("keeps the patient tab order with the session workspace and serializes navigation", async () => {
+    render(<PatientProfileView patient={patient} generalNotes={generalNotes} />);
 
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "Geral",
@@ -46,6 +47,7 @@ describe("PatientProfileView", () => {
       "Prontuário",
       "Financeiro",
       "Documentos",
+      "Transcrições e IA",
     ]);
 
     selectTab("Financeiro");
@@ -59,7 +61,7 @@ describe("PatientProfileView", () => {
   });
 
   it("renders incomplete legacy identity safely and preserves contextual links", () => {
-    render(<PatientProfileView patient={patient} initialTab="geral" />);
+    render(<PatientProfileView patient={patient} initialTab="geral" generalNotes={generalNotes} />);
 
     expect(screen.getAllByText("Não informado")).toHaveLength(4);
     expect(screen.getByText("Nenhum endereço cadastrado.")).toBeInTheDocument();
@@ -78,20 +80,20 @@ describe("PatientProfileView", () => {
     );
   });
 
-  it("keeps archive, edit and manual WhatsApp actions explicitly unavailable", () => {
-    render(<PatientProfileView patient={patient} />);
+  it("explains message routing and unavailable archive and identity shortcuts", () => {
+    render(<PatientProfileView patient={patient} generalNotes={generalNotes} />);
 
     fireEvent.click(screen.getByRole("button", { name: "WhatsApp" }));
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Nenhuma mensagem foi enviada",
+      "Este atalho não envia mensagens",
     );
     fireEvent.click(screen.getByRole("button", { name: "Entendi" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Arquivar" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("não será persistido");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Arquivamento indisponível");
     fireEvent.click(screen.getByRole("button", { name: "Entendi" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Editar paciente" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("não será persistido");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Edição cadastral indisponível neste atalho");
   });
 });

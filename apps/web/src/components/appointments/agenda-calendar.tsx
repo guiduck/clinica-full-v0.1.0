@@ -33,6 +33,8 @@ import { AppointmentTimeSelect } from "@/components/appointments/appointment-tim
 import { AgendaPeriodCards } from "@/components/appointments/agenda-list";
 import { AppointmentStatusBadge } from "@/components/appointmentStatusBadge";
 import { useAppointmentComposer } from "@/components/appointmentComposer";
+import { ClinicalMoodInput } from "@/components/clinicalMoodInput";
+import { ClinicalEvolutionDetails } from "@/components/clinicalEvolutionDetails";
 import { DatePickerInput } from "@/components/datePicker";
 import { keepOrAdvanceAppointmentEnd } from "@/components/appointments/appointment-time-options";
 import {
@@ -84,7 +86,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Slider } from "@/components/ui/slider";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -115,7 +116,7 @@ type AppointmentView = {
 };
 type ClinicalSessionContext = {
   anamnesis: Record<string, Record<string, string> | undefined>;
-  evolutions: Array<{ id: string; occurredAt: string; mood: number; free: string; assessment: string }>;
+  evolutions: Array<{ id: string; appointmentId?: string | null; revision?: number; occurredAt: string; mood: number | null; free: string; subjective?: string; objective?: string; assessment: string; plan?: string }>;
 };
 const initialAction: AppointmentActionState = { ok: false, message: "" };
 const unavailable = {
@@ -736,6 +737,7 @@ function AppointmentDetails({
                 </a>
               </Button>
             ) : null}
+            <Button asChild variant="outline" className="w-full"><a href={`/pacientes/${appointment.patientId}?tab=sessoes&appointmentId=${appointment.id}`} target="_blank" rel="noopener noreferrer" aria-label="Transcrição e resumo (abre em nova guia)">Transcrição e resumo</a></Button>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" onClick={start} disabled={pending || isFinished}>
                 <Play className="size-4" />
@@ -841,7 +843,8 @@ function SessionDialog({
   const router = useRouter();
   const [seconds, setSeconds] = React.useState(0);
   const [paused, setPaused] = React.useState(false);
-  const [mood, setMood] = React.useState([5]);
+  const [mood, setMood] = React.useState<number | null>(null);
+  const [expectedVersion, setExpectedVersion] = React.useState<number | undefined>(0);
   const [free, setFree] = React.useState("");
   const [subjective, setSubjective] = React.useState("");
   const [objective, setObjective] = React.useState("");
@@ -851,15 +854,16 @@ function SessionDialog({
   const [contextPending, startContextTransition] = React.useTransition();
   const [feedback, setFeedback] = React.useState<string | null>(null);
   const [pending, startTransition] = React.useTransition();
-  const discard = useDiscardConfirmation(
-    [free, subjective, objective, assessment, plan].some((value) => value.trim().length > 0) || mood[0] !== 5,
-  );
+  const hasClinicalContent = mood !== null || [free, subjective, objective, assessment, plan].some((value) => value.trim().length > 0);
+  const discard = useDiscardConfirmation(hasClinicalContent);
   React.useEffect(() => {
     if (!appointment) return;
     startContextTransition(async () => {
       const result = await getClinicalSessionContextAction(appointment.patientId);
       if (result.ok) {
         setClinicalContext(result.data as ClinicalSessionContext);
+        const currentEvolution = result.data.evolutions.find((item) => item.appointmentId === appointment.id);
+        setExpectedVersion(currentEvolution?.revision ?? 0);
         return;
       }
       setFeedback(result.message);
@@ -877,7 +881,8 @@ function SessionDialog({
     if (!appointment) {
       setSeconds(0);
       setPaused(false);
-      setMood([5]);
+      setMood(null);
+      setExpectedVersion(0);
       setFree("");
       setSubjective("");
       setObjective("");
@@ -890,7 +895,8 @@ function SessionDialog({
   const close = React.useCallback(() => {
     setSeconds(0);
     setPaused(false);
-    setMood([5]);
+    setMood(null);
+    setExpectedVersion(0);
     setFree("");
     setSubjective("");
     setObjective("");
@@ -905,7 +911,8 @@ function SessionDialog({
     setFeedback(null);
     startTransition(async () => {
       const result = await finishAppointmentSessionAction(appointment.id, {
-        mood: mood[0],
+        mood,
+        expectedVersion,
         free,
         subjective,
         objective,
@@ -921,6 +928,8 @@ function SessionDialog({
     });
   };
   const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  let finishLabel = hasClinicalContent ? "Salvar evolução e finalizar" : "Finalizar sessão";
+  if (pending) finishLabel = "Finalizando...";
   return (
     <>
       <Dialog
@@ -936,6 +945,7 @@ function SessionDialog({
                 Sessão em andamento
               </p>
               <DialogTitle>{appointment?.patientName}</DialogTitle>
+              <DialogDescription className="mt-1 text-xs">O cronômetro não grava áudio. A transcrição pode ser adicionada agora ou depois; ela e a IA não são necessárias para finalizar.</DialogDescription>
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-lg border bg-card px-3 py-2 font-mono">
@@ -954,11 +964,12 @@ function SessionDialog({
                 {paused ? "Retomar" : "Pausar"}
               </Button>
               <Button onClick={finish} disabled={pending}>
-                {pending ? "Finalizando..." : "Finalizar sessão"}
+                {finishLabel}
               </Button>
             </div>
           </div>
           <div className="max-h-[calc(100dvh-12rem)] space-y-5 overflow-y-auto p-6">
+            {appointment && <Button asChild variant="outline"><a href={`/pacientes/${appointment.patientId}?tab=sessoes&appointmentId=${appointment.id}`} target="_blank" rel="noopener noreferrer" aria-label="Transcrição e resumo (abre em nova guia)">Transcrição e resumo <span className="text-xs text-muted-foreground">· nova guia</span></a></Button>}
             <Accordion type="multiple" className="space-y-3">
               <AccordionItem value="anamnesis" className="rounded-lg border px-4">
                 <AccordionTrigger className="hover:no-underline">Resumo da anamnese</AccordionTrigger>
@@ -971,15 +982,7 @@ function SessionDialog({
             </Accordion>
             <div>
               <h3 className="mb-4 font-semibold">Nova evolução</h3>
-              <Label>Humor relatado: {mood[0]}/10</Label>
-              <Slider
-                className="mt-3"
-                min={1}
-                max={10}
-                step={1}
-                value={mood}
-                onValueChange={setMood}
-              />
+              <ClinicalMoodInput id="session-mood" value={mood} onChange={setMood} disabled={pending} />
               {feedback ? <p className="mt-2 text-sm text-destructive">{feedback}</p> : null}
             </div>
             <div>
@@ -1005,7 +1008,8 @@ function SessionDialog({
               <AccordionItem value="history" className="rounded-lg border px-4">
                 <AccordionTrigger className="hover:no-underline">Histórico de evoluções ({clinicalContext?.evolutions.length ?? 0})</AccordionTrigger>
                 <AccordionContent className="space-y-3">
-                  {clinicalContext?.evolutions.length ? clinicalContext.evolutions.map((evolution) => <div key={evolution.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{formatBrazilianDate(evolution.occurredAt)} · Humor {evolution.mood}/10</p><p className="mt-1 whitespace-pre-wrap">{evolution.free || evolution.assessment || "Registro SOAP"}</p></div>) : <p className="text-muted-foreground">Nenhuma evolução anterior.</p>}
+                  {Boolean(clinicalContext?.evolutions.length) && clinicalContext?.evolutions.map((evolution) => <div key={evolution.id} className="space-y-3 rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{formatBrazilianDate(evolution.occurredAt)} · Humor relatado: {evolution.mood === null ? "Não informado" : `${evolution.mood}/10`}</p><ClinicalEvolutionDetails content={evolution} /></div>)}
+                  {!clinicalContext?.evolutions.length && <p className="text-muted-foreground">Nenhuma evolução anterior.</p>}
                 </AccordionContent>
               </AccordionItem>
             </Accordion>

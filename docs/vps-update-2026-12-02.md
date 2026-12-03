@@ -51,6 +51,7 @@ TWILIO_TEMPLATE_BIRTHDAY_GREETING="HX0ea897d2c5252437a953fd5accf63bbd"
 TWILIO_TEMPLATE_PERSONAL_MESSAGE="HX4d6ce0076fa8242698cebf7e64f2ab5a"
 OPENAI_EXTRACTION_MODEL="gpt-4.1-mini"
 OPENAI_TRANSCRIPTION_MODEL="gpt-transcribe"
+OPENAI_CLINICAL_SUMMARY_MODEL="gpt-4.1-mini"
 ```
 
 Preservar `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` e `OPENAI_API_KEY` privados existentes. Os SIDs públicos acima correspondem aos sete templates consultados como approved nesta conta; uma conta Twilio diferente exige seus próprios SIDs.
@@ -67,7 +68,7 @@ A revisão desta rodada permanece local até estes comandos serem executados. No
 git status --short
 git add .gitignore apps/web deploy docs
 git diff --cached --stat
-git commit -m "feat: admin health and AI usage monitoring"
+git commit -m "feat: session transcripts and reviewed follow-up summaries"
 git push origin master
 ```
 
@@ -98,7 +99,7 @@ Conferir os containers atuais, sem exibir valores secretos:
 python3 deploy/check-vps.py
 ```
 
-Esse diagnóstico lê o ambiente efetivo de web/worker e informa presença/formato de chaves, remetente próprio, SIDs, URLs, consistência entre serviços e FFmpeg. Mostra o caminho do `.env` registrado pelo Compose. Não modifica arquivos nem consulta provedores. Pode indicar pendências antigas antes da recriação dos containers, mesmo que o arquivo já tenha sido editado.
+Esse diagnóstico lê o ambiente efetivo de web/worker e informa presença/formato de chaves, remetente próprio, SIDs, URLs, consistência entre serviços e FFmpeg/FFprobe/R2 no worker. Mostra o caminho do `.env` registrado pelo Compose. Não modifica arquivos nem consulta provedores. Pode indicar pendências antigas antes da recriação dos containers, mesmo que o arquivo já tenha sido editado.
 
 Conferir o arquivo que será aplicado, sem fazer build/deploy:
 
@@ -114,7 +115,7 @@ Aplicar:
 bash deploy/update-vps.sh
 ```
 
-O script usa o `.env` confirmado, valida configuração, cria backup privado do ambiente e PostgreSQL, confere o dump, compila as imagens uma por vez e só então recria os serviços. Se o build falhar, o app que já estava executando permanece no lugar. O build do web converte uma imagem com Sharp no runner final; se libvips faltar, a compilação é interrompida antes da troca do web. **Há duas migrations aditivas novas: `20261202000100_admin_observability` e `20261202000200_verified_admin_identity` (14 no total)**; o serviço migrate aplica automaticamente antes de web/worker. Criam papel administrativo, livro de uso de IA, verificações/heartbeat, limite de tentativas e comprovação de posse do e-mail, sem remover registros existentes. Contas Google já vinculadas preservam a comprovação; cadastro com verificação desativada não concede acesso administrativo por e-mail.
+O script usa o `.env` confirmado, valida configuração, cria backup privado do ambiente e PostgreSQL, confere o dump, compila as imagens uma por vez e só então recria os serviços. Se o build falhar, o app que já estava executando permanece no lugar. O build do web converte uma imagem com Sharp no runner final; se libvips faltar, a compilação é interrompida antes da troca do web. **Há três migrations desde o corte de 12: `20261202000100_admin_observability`, `20261202000200_verified_admin_identity` e `20261202000300_clinical_session_ai` (15 no total)**; o serviço migrate aplica automaticamente antes de web/worker. Criam papel administrativo, livro de uso de IA, verificações/heartbeat, limite de tentativas e comprovação de posse do e-mail, sem remover registros existentes. A última adiciona transcrições, permissões, jobs/resumos e versões de evoluções; humor passa a aceitar não informado. Contas Google já vinculadas preservam a comprovação; cadastro com verificação desativada não concede acesso administrativo por e-mail.
 
 Backups ficam em `/root/backups/clinica-full/<timestamp>/` para o usuário root. O script nunca executa `down -v`, remove volumes ou limpa filas. Se falhar depois de aplicar migrations em uma atualização futura, não restaurar automaticamente um dump nem fazer rollback parcial: conferir o erro e os backups primeiro.
 
@@ -138,3 +139,16 @@ docker compose -f docker-compose.prod.yml --env-file .env logs --since=5m --tail
 ```
 
 Ao compartilhar logs, remover dados pessoais e nunca colar o `.env` ou `docker inspect` completo. O diagnóstico Python já foi preparado para compartilhar apenas resultados seguros.
+
+## Transcrições e IA após esta atualização
+
+O modelo de resumo é opcional e já possui padrão `gpt-4.1-mini`; a API Key OpenAI existente é reutilizada. Não são necessários novo callback Twilio, escopo Google ou cadastro de empresa. Preserve as quatro credenciais R2 existentes: a configuração Compose agora as entrega também ao worker. Não coloque caminho Windows de FFmpeg/FFprobe no `.env` da VPS; a imagem Linux já inclui os dois executáveis.
+
+1. Em um paciente fictício, agende uma sessão e abra **Transcrições e IA** (também há atalho na Agenda). Registre permissões específicas somente para material autorizado.
+2. Cole texto fictício ou importe TXT/VTT/SRT, salve e recarregue. Isso funciona sem conectar o Google e não chama IA. Leia `/ajuda/transcricoes` para as alternativas de obtenção do material.
+3. Se desejar testar áudio, use uma gravação curta autorizada de até 25 MB/90 min. Confirme o envio, acompanhe a fila, carregue o rascunho, corrija e salve explicitamente. A aplicação não captura a chamada do Meet. Resposta paga incerta exige novo pedido consciente, sem retry automático.
+4. Gere um resumo da sessão, confira fontes, edite e confirme revisão. Depois gere a síntese do acompanhamento a partir da evolução ou resumo já revisado. Altere uma fonte e confira o aviso de versão desatualizada. Nunca teste usando dados de terceiros sem autorização.
+5. Em `/admin`, confira origens **Áudio de sessão** / **Resumo do acompanhamento**, filas clínicas e heartbeat recente. Labels podem distinguir resumo da sessão e síntese longitudinal. Consumo desconhecido não é zero; painel é estimativa, não fatura.
+6. Revogue as permissões em uma fixture e confira cancelamento dos pedidos pendentes, sem apagar registros revisados. O botão de remoção da transcrição elimina o texto das versões daquela sessão; backups e provedores têm retenção própria.
+
+Upload HTTP 413 indica conferir limite do proxy: permitir pelo menos 30 MB para o corpo multipart. O limite funcional continua 25 MB por arquivo. A saúde HTTP 200 não comprova esse fluxo, inferência, entrega WhatsApp ou restauração.

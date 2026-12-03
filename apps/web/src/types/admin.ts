@@ -12,7 +12,7 @@ export type ServiceHealthView = {
 export type AdminHealthView = {
   services: ServiceHealthView[];
   history: { id: string; service: string; status: string; code: string | null; checkedAt: string; latencyMs: number | null }[];
-  queue: { available: boolean; scheduledPending: number; scheduledFailed: number; assistantPending: number; assistantFailed: number; assistantUncertain: number };
+  queue: { available: boolean; scheduledPending: number; scheduledFailed: number; assistantPending: number; assistantFailed: number; assistantUncertain: number; clinicalPending?: number; clinicalFailed?: number };
 };
 
 export type AiUsageRow = {
@@ -20,7 +20,7 @@ export type AiUsageRow = {
   inputTokens: number | null; outputTokens: number | null; cachedInputTokens: number | null;
   audioSeconds: number | null; estimatedCostUsd: string | null; startedAt: string;
   durationMs: number | null; errorCode: string | null;
-  costBasis?: "provider_usage" | "wav_estimate" | "unknown";
+  costBasis?: "provider_usage" | "wav_estimate" | "audio_estimate" | "unknown";
 };
 
 export type AdminAiUsageView = {

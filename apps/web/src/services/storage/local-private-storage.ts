@@ -9,7 +9,7 @@ export function isLocalDocumentStorage() {
 function ownedPath(key: string, userId: string) {
   const root = resolve(process.cwd(), ".data", "private-files");
   const target = resolve(root, ...key.split("/"));
-  const valid = /^clinica-full\/(documents|images)\/[a-zA-Z0-9_-]+\/(?:[a-zA-Z0-9_-]+\/)?[a-zA-Z0-9_-]+\.(pdf|png|jpg)$/.test(key);
+  const valid = /^clinica-full\/(?:(?:documents|images)\/[a-zA-Z0-9_-]+\/(?:[a-zA-Z0-9_-]+\/)?[a-zA-Z0-9_-]+\.(?:pdf|png|jpg)|audio\/[a-zA-Z0-9_-]+\/(?:[a-zA-Z0-9_-]+\/)?[a-zA-Z0-9_-]+\.bin)$/.test(key);
   if (!isLocalDocumentStorage() || !valid || key.split("/")[2] !== userId || !target.startsWith(root + sep)) throw new DomainError("NOT_FOUND", "Arquivo não encontrado.");
   return target;
 }

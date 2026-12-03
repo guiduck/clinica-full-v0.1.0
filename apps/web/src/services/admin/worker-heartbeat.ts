@@ -4,11 +4,11 @@ import { prisma } from "@/lib/prisma";
 export const MESSAGE_WORKER_HEARTBEAT = "message-worker";
 export const WORKER_HEARTBEAT_MAX_AGE = 60_000;
 
-export async function checkWorkerFfmpeg(): Promise<boolean> {
+async function checkBinary(binary: string): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false;
     let child: ReturnType<typeof spawn>;
-    try { child = spawn(process.env.FFMPEG_PATH || "ffmpeg", ["-version"], { windowsHide: true, stdio: "ignore" }); }
+    try { child = spawn(binary, ["-version"], { windowsHide: true, stdio: "ignore" }); }
     catch { resolve(false); return; }
     const finish = (ready: boolean) => {
       if (settled) return;
@@ -20,6 +20,12 @@ export async function checkWorkerFfmpeg(): Promise<boolean> {
     child.once("error", () => finish(false));
     child.once("close", (code) => finish(code === 0));
   });
+}
+
+export const checkWorkerFfmpeg = () => checkBinary(process.env.FFMPEG_PATH || "ffmpeg");
+export async function checkWorkerAudioTools() {
+  const results = await Promise.all([checkWorkerFfmpeg(), checkBinary(process.env.FFPROBE_PATH || "ffprobe")]);
+  return results.every(Boolean);
 }
 
 export async function publishWorkerHeartbeat(input: { status: "running" | "stopped"; ffmpegReady: boolean; queueReady: boolean }) {

@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkWorkerFfmpeg, publishWorkerHeartbeat } from "@/services/admin/worker-heartbeat";
+import { checkWorkerAudioTools, checkWorkerFfmpeg, publishWorkerHeartbeat } from "@/services/admin/worker-heartbeat";
 
 const deps = vi.hoisted(() => ({ spawn: vi.fn(), upsert: vi.fn() }));
 vi.mock("node:child_process", () => ({ spawn: deps.spawn }));
@@ -29,6 +29,25 @@ describe("worker heartbeat", () => {
     await expect(ready).resolves.toBe(false);
     deps.spawn.mockImplementationOnce(() => { throw new Error("private path"); });
     await expect(checkWorkerFfmpeg()).resolves.toBe(false);
+  });
+
+  it("requires both FFmpeg and FFprobe before reporting audio readiness", async () => {
+    vi.useFakeTimers(); vi.stubEnv("FFMPEG_PATH", ""); vi.stubEnv("FFPROBE_PATH", "");
+    const ffmpeg = Object.assign(new EventEmitter(), { kill: vi.fn() });
+    const ffprobe = Object.assign(new EventEmitter(), { kill: vi.fn() });
+    deps.spawn.mockReturnValueOnce(ffmpeg).mockReturnValueOnce(ffprobe);
+    const ready = checkWorkerAudioTools();
+    ffmpeg.emit("close", 0); ffprobe.emit("close", 0);
+    await expect(ready).resolves.toBe(true);
+    expect(deps.spawn).toHaveBeenCalledWith("ffmpeg", ["-version"], { windowsHide: true, stdio: "ignore" });
+    expect(deps.spawn).toHaveBeenCalledWith("ffprobe", ["-version"], { windowsHide: true, stdio: "ignore" });
+    const nextFfmpeg = Object.assign(new EventEmitter(), { kill: vi.fn() });
+    const missingFfprobe = Object.assign(new EventEmitter(), { kill: vi.fn() });
+    deps.spawn.mockReturnValueOnce(nextFfmpeg).mockReturnValueOnce(missingFfprobe);
+    const incomplete = checkWorkerAudioTools();
+    nextFfmpeg.emit("close", 0); missingFfprobe.emit("error", new Error("private binary path"));
+    await expect(incomplete).resolves.toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("terminates a stalled binary after five seconds", async () => {

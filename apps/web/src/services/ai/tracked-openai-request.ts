@@ -5,10 +5,12 @@ import { estimateUsageCost } from "./usage-pricing";
 
 export type AiUsageContext = { userId: string; sourceRef: string };
 type TrackedRequest = {
+  source?: "whatsapp_assistant" | "clinical_summary" | "clinical_audio";
   model: string;
-  operation: "extract_paciente" | "extract_receita" | "extract_despesa" | "transcription";
+  operation: "extract_paciente" | "extract_receita" | "extract_despesa" | "transcription" | "session_summary" | "patient_followup_summary";
   context?: AiUsageContext;
   wavSeconds?: number | null;
+  audioSecondsEstimate?: number | null;
   request: () => Promise<Response>;
 };
 
@@ -39,7 +41,7 @@ export async function trackedOpenAiRequest(input: TrackedRequest): Promise<{ res
     event = await prisma.aiUsageEvent.create({ data: {
       userId: input.context?.userId ?? null,
       sourceRef: input.context?.sourceRef ?? null,
-      source: "whatsapp_assistant", operation: input.operation, provider: "openai",
+      source: input.source ?? "whatsapp_assistant", operation: input.operation, provider: "openai",
       model: input.model, status: "started", pricingSnapshot: estimateUsageCost(input.model).pricingSnapshot,
     }, select: { id: true } });
   } catch {
@@ -72,7 +74,7 @@ export async function trackedOpenAiRequest(input: TrackedRequest): Promise<{ res
       inputTokens: metrics.inputTokens, cachedInputTokens: metrics.cachedInputTokens, outputTokens: metrics.outputTokens, audioSeconds: metrics.audioSeconds });
     return { response, payload };
   }
-  const metrics = readUsageMetrics(payload, input.wavSeconds);
+  const metrics = readUsageMetrics(payload, input.wavSeconds ?? input.audioSecondsEstimate, input.audioSecondsEstimate !== undefined ? "audio_estimate" : "wav_estimate");
   const estimate = estimateUsageCost(input.model, metrics);
   await complete({ status: "succeeded", completedAt: new Date(), durationMs: latency(started), httpStatus: response.status, providerRequestId: requestId(response), errorCode: null,
     inputTokens: metrics.inputTokens, cachedInputTokens: metrics.cachedInputTokens, outputTokens: metrics.outputTokens, audioSeconds: metrics.audioSeconds,

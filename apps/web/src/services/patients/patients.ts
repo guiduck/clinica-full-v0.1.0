@@ -3,6 +3,7 @@ import { DomainError } from "@/lib/errors/domain-errors";
 import type { ParsedPatientInput } from "@/utils/validators/patient";
 import { normalizeCpf, normalizePhone } from "./normalization";
 import type { Prisma } from "@prisma/client";
+import { encryptSensitiveValue } from "@/lib/security/encryption";
 
 export async function createPatient(userId: string, input: ParsedPatientInput, client: Pick<Prisma.TransactionClient, "patient"> = prisma) {
   const normalizedPhone = normalizePhone(input.phone);
@@ -40,8 +41,9 @@ export async function createPatient(userId: string, input: ParsedPatientInput, c
       cpf: input.cpf || null,
       normalizedCpf,
       birthDate: input.birthDate ? new Date(`${input.birthDate}T12:00:00.000Z`) : null,
-      notes: input.notes || null,
-      chiefComplaint: input.chiefComplaint || null,
+      notes: null,
+      chiefComplaint: null,
+      encryptedProfileNotes: input.notes || input.chiefComplaint ? encryptSensitiveValue({ notes: input.notes ?? "", chiefComplaint: input.chiefComplaint ?? "" }) : null,
       whatsappConsent: input.whatsappConsent,
       emailConsent: input.emailConsent ?? false,
       addressZipCode: input.addressZipCode || null,
